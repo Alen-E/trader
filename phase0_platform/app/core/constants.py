@@ -1,0 +1,57 @@
+"""
+Phase 0 System-wide Constants
+
+Define all magic values, defaults, and constants here.
+No hardcoded values elsewhere.
+"""
+
+# Environment values
+ENVIRONMENT_DEV = "dev"
+ENVIRONMENT_STAGING = "staging"
+ENVIRONMENT_PROD = "prod"
+
+VALID_ENVIRONMENTS = {ENVIRONMENT_DEV, ENVIRONMENT_STAGING, ENVIRONMENT_PROD}
+
+# Log levels
+LOG_LEVEL_DEBUG = "DEBUG"
+LOG_LEVEL_INFO = "INFO"
+LOG_LEVEL_WARNING = "WARNING"
+LOG_LEVEL_ERROR = "ERROR"
+LOG_LEVEL_CRITICAL = "CRITICAL"
+
+VALID_LOG_LEVELS = {
+    LOG_LEVEL_DEBUG,
+    LOG_LEVEL_INFO,
+    LOG_LEVEL_WARNING,
+    LOG_LEVEL_ERROR,
+    LOG_LEVEL_CRITICAL,
+}
+
+# Default values
+DEFAULT_SERVICE_NAME = "phase0_platform"
+DEFAULT_ENVIRONMENT = ENVIRONMENT_DEV
+DEFAULT_LOG_LEVEL = LOG_LEVEL_INFO
+DEFAULT_TIMEZONE = "UTC"
+DEFAULT_ENABLE_LIVE_TRADING = False
+
+# API/Security defaults
+DEFAULT_API_KEY_HEADER = "X-API-Key"
+API_KEY_MIN_LENGTH = 32
+API_KEY_MAX_LENGTH = 512
+
+# Time constants (milliseconds)
+REQUEST_TIMEOUT_MS = 30000  # 30 seconds
+HEALTH_CHECK_INTERVAL_MS = 10000  # 10 seconds
+
+# Health status values
+HEALTH_STATUS_OK = "ok"
+HEALTH_STATUS_DEGRADED = "degraded"
+HEALTH_STATUS_ERROR = "error"
+
+# Correlation ID header
+CORRELATION_ID_HEADER = "X-Correlation-Id"
+CORRELATION_ID_LENGTH = 32
+
+# Rate limiting (placeholders for future)
+DEFAULT_RATE_LIMIT_PER_MINUTE = 60
+DEFAULT_RATE_LIMIT_PER_HOUR = 1000

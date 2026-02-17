@@ -1,0 +1,2137 @@
+# AI Development Prompt: Phase 3 Strategy Service Implementation
+
+## 🎯 Context & Mission
+
+You are an expert Python backend engineer tasked with implementing **Phase 3: Strategy Service** for a production-grade cryptocurrency trading system. This service consumes validated feature data and generates trade signals while maintaining strict safety and determinism requirements.
+
+**Critical Constraints:**
+- This is REAL MONEY trading infrastructure
+- Determinism is non-negotiable
+- Safety-first approach: default to NO_TRADE when uncertain
+- Full audit trail required for compliance
+- Must be testable and replayable
+
+---
+
+## 📋 System Overview
+
+### Service Purpose
+Generate deterministic, rule-based trading signals (TradeIntent objects) by:
+1. Consuming feature-engineered data from Phase 2
+2. Classifying market regime
+3. Applying strategy logic
+4. Calculating confidence scores
+5. Filtering through safety layers
+6. Publishing TradeIntent to Phase 4 (Risk Service)
+
+### Service Boundaries
+**DOES:**
+- Consume Phase 2 feature data
+- Generate trade signals
+- Apply safety filters
+- Log all decisions
+
+**DOES NOT:**
+- Execute trades (Phase 5)
+- Manage capital (Phase 4)
+- Access exchanges directly
+- Calculate position sizes (Phase 4)
+
+---
+
+## 🏗️ Architecture Specifications
+
+### Technology Stack
+```
+- Language: Python 3.11+
+- Framework: FastAPI (async)
+- Data Validation: Pydantic v2
+- Logging: structlog
+- Metrics: prometheus-client
+- Testing: pytest, pytest-asyncio
+- Type Checking: mypy (strict mode)
+```
+
+### Project Structure
+```
+strategy-service/
+├── app/
+│   ├── __init__.py
+│   ├── main.py                 # FastAPI application
+│   ├── config.py               # Configuration management
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── inputs.py           # Phase 2 input schemas
+│   │   ├── outputs.py          # TradeIntent schemas
+│   │   └── internal.py         # Internal data models
+│   ├── core/
+│   │   ├── __init__.py
+│   │   ├── regime.py           # Regime classification
+│   │   ├── strategy.py         # Strategy logic engine
+│   │   ├── confidence.py       # Confidence scoring
+│   │   └── filters.py          # Safety filters
+│   ├── services/
+│   │   ├── __init__.py
+│   │   ├── signal_service.py   # Main orchestration
+│   │   └── state_manager.py    # State management
+│   ├── utils/
+│   │   ├── __init__.py
+│   │   ├── logging.py          # Structured logging setup
+│   │   ├── metrics.py          # Prometheus metrics
+│   │   └── validators.py       # Input validation
+│   └── api/
+│       ├── __init__.py
+│       ├── health.py           # Health check endpoints
+│       └── signal.py           # Signal generation endpoints
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── fixtures/
+├── pyproject.toml
+├── Dockerfile
+└── README.md
+```
+
+---
+
+## 📊 Data Models (Pydantic Schemas)
+
+### Input: FeatureData (from Phase 2)
+
+```python
+from pydantic import BaseModel, Field, field_validator
+from datetime import datetime
+from typing import Optional
+
+class Features(BaseModel):
+    """Technical indicators from Phase 2"""
+    # Trend Indicators
+    sma_50: float = Field(..., description="50-period Simple Moving Average")
+    sma_200: float = Field(..., description="200-period Simple Moving Average")
+    ema_20: float = Field(..., description="20-period Exponential Moving Average")
+    adx: float = Field(..., ge=0, le=100, description="Average Directional Index")
+    
+    # Momentum Indicators
+    rsi_14: float = Field(..., ge=0, le=100, description="14-period RSI")
+    macd: float = Field(..., description="MACD line")
+    macd_signal: float = Field(..., description="MACD signal line")
+    macd_histogram: float = Field(..., description="MACD histogram")
+    
+    # Volatility Indicators
+    atr_14: float = Field(..., gt=0, description="14-period ATR")
+    bollinger_upper: float = Field(..., description="Upper Bollinger Band")
+    bollinger_lower: float = Field(..., description="Lower Bollinger Band")
+    
+    # Volume
+    volume_24h: float = Field(..., ge=0, description="24-hour volume")
+    volume_sma_20: float = Field(..., ge=0, description="20-period volume SMA")
+    
+    # Price (OHLC)
+    open: float = Field(..., gt=0)
+    high: float = Field(..., gt=0)
+    low: float = Field(..., gt=0)
+    close: float = Field(..., gt=0)
+    
+    # Optional Market Structure
+    support_level: Optional[float] = None
+    resistance_level: Optional[float] = None
+    
+    @field_validator('high')
+    def validate_high(cls, v, info):
+        if 'low' in info.data and v < info.data['low']:
+            raise ValueError("High must be >= Low")
+        return v
+
+class Metadata(BaseModel):
+    """Data quality metadata from Phase 2"""
+    phase2_version: str
+    data_quality_score: float = Field(..., ge=0.0, le=1.0)
+    feature_count: int
+    missing_features: Optional[list[str]] = None
+
+class FeatureData(BaseModel):
+    """Complete input from Phase 2"""
+    timestamp: datetime
+    symbol: str = Field(..., pattern=r'^[A-Z]+/[A-Z]+$')
+    exchange: str
+    features: Features
+    metadata: Metadata
+    
+    @field_validator('timestamp')
+    def validate_timestamp_not_future(cls, v):
+        if v > datetime.utcnow():
+            raise ValueError("Timestamp cannot be in the future")
+        return v
+```
+
+### Output: TradeIntent (to Phase 4)
+
+```python
+from enum import Enum
+from uuid import UUID, uuid4
+
+class SignalType(str, Enum):
+    LONG = "LONG"
+    SHORT = "SHORT"
+    HOLD = "HOLD"
+    NO_TRADE = "NO_TRADE"
+
+class MarketRegime(str, Enum):
+    TRENDING_UP = "TRENDING_UP"
+    TRENDING_DOWN = "TRENDING_DOWN"
+    RANGING = "RANGING"
+    VOLATILE_UNCERTAIN = "VOLATILE_UNCERTAIN"
+    LOW_LIQUIDITY = "LOW_LIQUIDITY"
+    UNDEFINED = "UNDEFINED"
+
+class TradeIntent(BaseModel):
+    """Output signal for Phase 4 Risk Service"""
+    # Identity
+    intent_id: UUID = Field(default_factory=uuid4)
+    timestamp: datetime
+    strategy_version: str = Field(..., description="e.g., 'phase3-v1.0.0'")
+    
+    # Symbol
+    symbol: str
+    exchange: str
+    
+    # Signal
+    signal_type: SignalType
+    signal_strength: float = Field(..., ge=0.0, le=1.0)
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    
+    # Context
+    regime: MarketRegime
+    regime_confidence: float = Field(..., ge=0.0, le=1.0)
+    
+    # Reasoning
+    entry_reasons: list[str] = Field(default_factory=list)
+    rejection_reasons: Optional[list[str]] = None
+    
+    # Parameters (suggestions for Phase 4/5)
+    suggested_entry_price: Optional[float] = None
+    suggested_stop_loss: Optional[float] = None
+    suggested_take_profit: Optional[float] = None
+    max_hold_duration_seconds: Optional[int] = None
+    
+    # Metadata
+    features_used: list[str]
+    cooldown_until: Optional[datetime] = None
+    next_evaluation_time: datetime
+    
+    # Audit
+    processing_time_ms: int
+    filters_applied: list[str]
+    filters_passed: bool
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "intent_id": "123e4567-e89b-12d3-a456-426614174000",
+                "timestamp": "2026-01-10T14:30:00Z",
+                "strategy_version": "phase3-v1.0.0",
+                "symbol": "BTC/USD",
+                "exchange": "coinbase",
+                "signal_type": "LONG",
+                "signal_strength": 0.75,
+                "confidence": 0.78,
+                "regime": "TRENDING_UP",
+                "regime_confidence": 0.85,
+                "entry_reasons": ["MACD bullish crossover", "Price > SMA50", "RSI oversold recovery"],
+                "features_used": ["macd", "sma_50", "rsi_14"],
+                "processing_time_ms": 45,
+                "filters_applied": ["overtrading_check", "volatility_check", "regime_check"],
+                "filters_passed": True
+            }
+        }
+```
+
+---
+
+## 🧠 Core Components Implementation Requirements
+
+### 1. Regime Classifier (`core/regime.py`)
+
+**Responsibilities:**
+- Classify market regime based on features
+- Apply hysteresis to prevent oscillation
+- Calculate regime confidence
+
+**Implementation Requirements:**
+```python
+class RegimeClassifier:
+    """Deterministic market regime classification"""
+    
+    def __init__(self, config: RegimeConfig):
+        self.config = config
+        self.regime_history: list[tuple[datetime, MarketRegime]] = []
+        self.hysteresis_count = 3  # Require 3 confirmations
+    
+    def classify(
+        self, 
+        features: Features,
+        timestamp: datetime
+    ) -> tuple[MarketRegime, float]:
+        """
+        Classify market regime deterministically.
+        
+        Returns:
+            (regime, confidence_score)
+        
+        Logic:
+        1. Check data quality (→ UNDEFINED if poor)
+        2. Check volatility (ATR > 2x normal → VOLATILE_UNCERTAIN)
+        3. Check liquidity (volume < 0.5x normal → LOW_LIQUIDITY)
+        4. Check trend strength (ADX):
+           - ADX > 25 → TRENDING (check direction)
+           - ADX < 20 → RANGING
+        5. Apply hysteresis (require N confirmations)
+        """
+        pass
+    
+    def _calculate_confidence(self, features: Features, regime: MarketRegime) -> float:
+        """Calculate confidence in regime classification (0.0-1.0)"""
+        pass
+```
+
+**Key Logic:**
+- ADX > 25 + Price > SMA200 → TRENDING_UP
+- ADX > 25 + Price < SMA200 → TRENDING_DOWN
+- ADX < 20 + Bollinger squeeze → RANGING
+- ATR > 2.0x rolling average → VOLATILE_UNCERTAIN
+- Volume < 0.5x average → LOW_LIQUIDITY
+
+---
+
+### 2. Strategy Logic Engine (`core/strategy.py`)
+
+**Responsibilities:**
+- Generate entry/exit signals
+- Apply rule-based strategy logic
+- Calculate signal strength
+
+**Implementation Requirements:**
+```python
+class StrategyEngine:
+    """Rule-based trading strategy logic"""
+    
+    def __init__(self, config: StrategyConfig):
+        self.config = config
+    
+    def generate_signal(
+        self,
+        features: Features,
+        regime: MarketRegime,
+        timestamp: datetime
+    ) -> tuple[SignalType, float, list[str]]:
+        """
+        Generate trading signal based on features and regime.
+        
+        Returns:
+            (signal_type, signal_strength, reasons)
+        
+        Strategy Logic (Trend-Following Example):
+        
+        LONG Entry Conditions:
+        - Regime: TRENDING_UP or RANGING
+        - MACD > MACD_Signal (bullish crossover within last 3 bars)
+        - Price > SMA50
+        - RSI between 30-70 (not overbought)
+        - Volume > 1.2x average
+        
+        SHORT Entry Conditions:
+        - Regime: TRENDING_DOWN or RANGING
+        - MACD < MACD_Signal (bearish crossover)
+        - Price < SMA50
+        - RSI between 30-70 (not oversold)
+        - Volume > 1.2x average
+        
+        HOLD Conditions:
+        - Indicators neutral
+        - Confidence < threshold
+        - No clear setup
+        """
+        pass
+    
+    def _check_long_entry(self, features: Features) -> tuple[bool, list[str]]:
+        """Check if long entry conditions met"""
+        pass
+    
+    def _check_short_entry(self, features: Features) -> tuple[bool, list[str]]:
+        """Check if short entry conditions met"""
+        pass
+    
+    def _calculate_signal_strength(
+        self, 
+        features: Features,
+        signal_type: SignalType
+    ) -> float:
+        """
+        Calculate signal strength (0.0-1.0) based on:
+        - Number of confirming indicators
+        - Strength of each indicator
+        - Alignment across timeframes
+        """
+        pass
+```
+
+---
+
+### 3. Confidence Scorer (`core/confidence.py`)
+
+**Responsibilities:**
+- Calculate overall confidence score
+- Weight multiple factors
+- Provide explainable scoring
+
+**Implementation Requirements:**
+```python
+class ConfidenceScorer:
+    """Calculate confidence in trading signals"""
+    
+    def calculate(
+        self,
+        features: Features,
+        signal_type: SignalType,
+        signal_strength: float,
+        regime: MarketRegime,
+        regime_confidence: float
+    ) -> float:
+        """
+        Calculate overall confidence (0.0-1.0).
+        
+        Formula:
+        confidence = (
+            0.40 * indicator_agreement +
+            0.30 * regime_confidence +
+            0.20 * historical_success_rate +
+            0.10 * market_condition_favorability
+        )
+        
+        Components:
+        - indicator_agreement: % of indicators confirming signal
+        - regime_confidence: from regime classifier
+        - historical_success_rate: recent win rate (if available)
+        - market_condition_favorability: volatility/liquidity normal
+        """
+        pass
+    
+    def _calculate_indicator_agreement(
+        self,
+        features: Features,
+        signal_type: SignalType
+    ) -> float:
+        """Calculate % of indicators agreeing with signal"""
+        pass
+    
+    def _calculate_market_favorability(self, features: Features) -> float:
+        """Score market conditions (volatility, liquidity)"""
+        pass
+```
+
+---
+
+### 4. Safety Filters (`core/filters.py`)
+
+**Responsibilities:**
+- Apply multi-layer safety checks
+- Enforce risk limits
+- Block unsafe trades
+
+**Implementation Requirements:**
+```python
+from dataclasses import dataclass
+from datetime import timedelta
+
+@dataclass
+class FilterResult:
+    passed: bool
+    reason: Optional[str] = None
+    cooldown_until: Optional[datetime] = None
+
+class SafetyFilters:
+    """Multi-layer safety filtering system"""
+    
+    def __init__(self, config: FilterConfig, state_manager: StateManager):
+        self.config = config
+        self.state = state_manager
+    
+    def apply_all(
+        self,
+        signal_type: SignalType,
+        confidence: float,
+        regime: MarketRegime,
+        features: Features,
+        timestamp: datetime
+    ) -> tuple[bool, list[str], Optional[datetime]]:
+        """
+        Apply all safety filters in sequence.
+        
+        Returns:
+            (all_passed, rejection_reasons, cooldown_until)
+        
+        Filter Sequence:
+        1. Data quality filter
+        2. Confidence threshold filter
+        3. Regime compatibility filter
+        4. Overtrading filter
+        5. Volatility spike filter
+        6. Cooldown filter
+        """
+        pass
+    
+    def check_overtrading(self, timestamp: datetime) -> FilterResult:
+        """
+        Check overtrading limits:
+        - Max 20 signals per day
+        - Max 4 signals per hour
+        - Min 15 minutes between signals
+        - Max 3 consecutive reversals per hour
+        """
+        signal_history = self.state.get_signal_history(lookback=timedelta(hours=24))
+        
+        # Count signals in last 24h
+        daily_count = len([s for s in signal_history if s.timestamp > timestamp - timedelta(days=1)])
+        if daily_count >= self.config.max_signals_per_day:
+            return FilterResult(False, f"Daily limit reached ({daily_count}/{self.config.max_signals_per_day})")
+        
+        # Count signals in last hour
+        hourly_count = len([s for s in signal_history if s.timestamp > timestamp - timedelta(hours=1)])
+        if hourly_count >= self.config.max_signals_per_hour:
+            return FilterResult(False, f"Hourly limit reached ({hourly_count}/{self.config.max_signals_per_hour})")
+        
+        # Check minimum time between signals
+        if signal_history:
+            last_signal = signal_history[-1]
+            time_since_last = timestamp - last_signal.timestamp
+            if time_since_last < timedelta(minutes=self.config.min_minutes_between_signals):
+                return FilterResult(False, f"Too soon after last signal ({time_since_last.total_seconds():.0f}s)")
+        
+        return FilterResult(True)
+    
+    def check_volatility_spike(self, features: Features) -> FilterResult:
+        """
+        Check for abnormal volatility:
+        - Current ATR > 2.0x rolling average
+        - Recent price movement > 5% in 15 min (requires historical data)
+        """
+        # Simplified version - needs historical ATR data
+        avg_atr = self.state.get_average_atr(lookback_hours=24)
+        if avg_atr and features.atr_14 > 2.0 * avg_atr:
+            return FilterResult(False, f"Volatility spike detected (ATR: {features.atr_14:.2f} vs avg: {avg_atr:.2f})")
+        
+        return FilterResult(True)
+    
+    def check_cooldown(self, timestamp: datetime) -> FilterResult:
+        """
+        Check active cooldowns:
+        - Post-loss cooldown (30 min after stop-loss)
+        - Whipsaw cooldown (2 hours after rapid reversals)
+        - Consecutive loss cooldown (1 hour after 3 losses)
+        """
+        cooldown_until = self.state.get_active_cooldown()
+        if cooldown_until and timestamp < cooldown_until:
+            remaining = (cooldown_until - timestamp).total_seconds()
+            return FilterResult(False, f"Cooldown active for {remaining:.0f}s", cooldown_until)
+        
+        return FilterResult(True)
+    
+    def check_regime_compatibility(
+        self,
+        signal_type: SignalType,
+        regime: MarketRegime
+    ) -> FilterResult:
+        """
+        Check if signal type allowed in current regime.
+        
+        Blocked combinations:
+        - Any entry in VOLATILE_UNCERTAIN
+        - Any entry in LOW_LIQUIDITY
+        - Any entry in UNDEFINED
+        """
+        if regime in [MarketRegime.VOLATILE_UNCERTAIN, MarketRegime.LOW_LIQUIDITY, MarketRegime.UNDEFINED]:
+            if signal_type in [SignalType.LONG, SignalType.SHORT]:
+                return FilterResult(False, f"Entry blocked in {regime.value} regime")
+        
+        return FilterResult(True)
+```
+
+---
+
+### 5. State Manager (`services/state_manager.py`)
+
+**Responsibilities:**
+- Track signal history
+- Manage cooldown timers
+- Store metrics for filters
+
+**Implementation Requirements:**
+```python
+from collections import deque
+
+class StateManager:
+    """In-memory state management with persistence option"""
+    
+    def __init__(self, max_history_size: int = 1000):
+        self.signal_history: deque = deque(maxlen=max_history_size)
+        self.cooldown_until: Optional[datetime] = None
+        self.atr_history: deque = deque(maxlen=100)
+        self.volume_history: deque = deque(maxlen=100)
+    
+    def add_signal(self, intent: TradeIntent) -> None:
+        """Record a generated signal"""
+        self.signal_history.append(intent)
+    
+    def get_signal_history(
+        self, 
+        lookback: timedelta,
+        signal_types: Optional[list[SignalType]] = None
+    ) -> list[TradeIntent]:
+        """Get recent signals within lookback period"""
+        cutoff = datetime.utcnow() - lookback
+        signals = [s for s in self.signal_history if s.timestamp > cutoff]
+        
+        if signal_types:
+            signals = [s for s in signals if s.signal_type in signal_types]
+        
+        return signals
+    
+    def set_cooldown(self, until: datetime, reason: str) -> None:
+        """Activate a cooldown period"""
+        self.cooldown_until = until
+        logger.info("cooldown_activated", until=until, reason=reason)
+    
+    def get_active_cooldown(self) -> Optional[datetime]:
+        """Get current cooldown expiry, or None"""
+        if self.cooldown_until and datetime.utcnow() < self.cooldown_until:
+            return self.cooldown_until
+        return None
+    
+    def update_atr(self, atr: float, timestamp: datetime) -> None:
+        """Track ATR for volatility detection"""
+        self.atr_history.append((timestamp, atr))
+    
+    def get_average_atr(self, lookback_hours: int = 24) -> Optional[float]:
+        """Calculate rolling average ATR"""
+        cutoff = datetime.utcnow() - timedelta(hours=lookback_hours)
+        recent_atr = [atr for ts, atr in self.atr_history if ts > cutoff]
+        
+        if not recent_atr:
+            return None
+        
+        return sum(recent_atr) / len(recent_atr)
+```
+
+---
+
+### 6. Signal Service (`services/signal_service.py`)
+
+**Responsibilities:**
+- Orchestrate the entire signal generation pipeline
+- Coordinate all components
+- Ensure deterministic execution
+
+**Implementation Requirements:**
+```python
+import time
+from typing import Optional
+
+class SignalService:
+    """Main orchestration service for signal generation"""
+    
+    def __init__(
+        self,
+        regime_classifier: RegimeClassifier,
+        strategy_engine: StrategyEngine,
+        confidence_scorer: ConfidenceScorer,
+        safety_filters: SafetyFilters,
+        state_manager: StateManager,
+        config: ServiceConfig
+    ):
+        self.regime = regime_classifier
+        self.strategy = strategy_engine
+        self.confidence = confidence_scorer
+        self.filters = safety_filters
+        self.state = state_manager
+        self.config = config
+    
+    async def generate_trade_intent(
+        self,
+        feature_data: FeatureData
+    ) -> TradeIntent:
+        """
+        Main entry point: generate TradeIntent from FeatureData.
+        
+        Pipeline:
+        1. Validate input
+        2. Classify regime
+        3. Generate signal
+        4. Calculate confidence
+        5. Apply filters
+        6. Build TradeIntent
+        7. Log & record
+        """
+        start_time = time.time()
+        timestamp = feature_data.timestamp
+        
+        # 1. Validate input
+        validation_result = self._validate_input(feature_data)
+        if not validation_result.valid:
+            return self._create_no_trade_intent(
+                feature_data,
+                ["Input validation failed: " + validation_result.reason],
+                processing_time_ms=int((time.time() - start_time) * 1000)
+            )
+        
+        # 2. Classify regime
+        regime, regime_confidence = self.regime.classify(
+            feature_data.features,
+            timestamp
+        )
+        logger.info(
+            "regime_classified",
+            regime=regime.value,
+            confidence=regime_confidence,
+            symbol=feature_data.symbol
+        )
+        
+        # 3. Generate signal
+        signal_type, signal_strength, entry_reasons = self.strategy.generate_signal(
+            feature_data.features,
+            regime,
+            timestamp
+        )
+        
+        # 4. Calculate confidence
+        confidence = self.confidence.calculate(
+            feature_data.features,
+            signal_type,
+            signal_strength,
+            regime,
+            regime_confidence
+        )
+        
+        logger.info(
+            "signal_generated",
+            signal_type=signal_type.value,
+            strength=signal_strength,
+            confidence=confidence,
+            reasons=entry_reasons
+        )
+        
+        # 5. Apply filters
+        filters_passed, rejection_reasons, cooldown_until = self.filters.apply_all(
+            signal_type,
+            confidence,
+            regime,
+            feature_data.features,
+            timestamp
+        )
+        
+        if not filters_passed:
+            logger.warning(
+                "signal_rejected",
+                reasons=rejection_reasons,
+                cooldown_until=cooldown_until
+            )
+            return self._create_no_trade_intent(
+                feature_data,
+                rejection_reasons,
+                cooldown_until=cooldown_until,
+                processing_time_ms=int((time.time() - start_time) * 1000)
+            )
+        
+        # If low confidence, downgrade to HOLD
+        if confidence < self.config.min_confidence_threshold:
+            signal_type = SignalType.HOLD
+            rejection_reasons = [f"Low confidence: {confidence:.2f} < {self.config.min_confidence_threshold}"]
+        
+        # 6. Build TradeIntent
+        intent = self._build_trade_intent(
+            feature_data,
+            signal_type,
+            signal_strength,
+            confidence,
+            regime,
+            regime_confidence,
+            entry_reasons,
+            rejection_reasons if signal_type == SignalType.HOLD else None,
+            cooldown_until,
+            processing_time_ms=int((time.time() - start_time) * 1000)
+        )
+        
+        # 7. Record state
+        self.state.add_signal(intent)
+        self.state.update_atr(feature_data.features.atr_14, timestamp)
+        
+        logger.info(
+            "trade_intent_generated",
+            intent_id=str(intent.intent_id),
+            signal_type=intent.signal_type.value,
+            confidence=intent.confidence
+        )
+        
+        return intent
+    
+    def _validate_input(self, feature_data: FeatureData) -> ValidationResult:
+        """Validate input data quality"""
+        # Check data freshness (not too old)
+        age = datetime.utcnow() - feature_data.timestamp
+        if age > timedelta(minutes=5):
+            return ValidationResult(False, f"Stale data: {age.total_seconds():.0f}s old")
+        
+        # Check data quality score
+        if feature_data.metadata.data_quality_score < 0.7:
+            return ValidationResult(False, f"Low quality score: {feature_data.metadata.data_quality_score}")
+        
+        # Check for missing critical features
+        if feature_data.metadata.missing_features:
+            return ValidationResult(False, f"Missing features: {feature_data.metadata.missing_features}")
+        
+        return ValidationResult(True)
+    
+    def _create_no_trade_intent(
+        self,
+        feature_data: FeatureData,
+        rejection_reasons: list[str],
+        cooldown_until: Optional[datetime] = None,
+        processing_time_ms: int = 0
+    ) -> TradeIntent:
+        """Create NO_TRADE intent with rejection reasons"""
+        return TradeIntent(
+            timestamp=datetime.utcnow(),
+            strategy_version=self.config.strategy_version,
+            symbol=feature_data.symbol,
+            exchange=feature_data.exchange,
+            signal_type=SignalType.NO_TRADE,
+            signal_strength=0.0,
+            confidence=0.0,
+            regime=MarketRegime.UNDEFINED,
+            regime_confidence=0.0,
+            rejection_reasons=rejection_reasons,
+            features_used=[],
+            cooldown_until=cooldown_until,
+            next_evaluation_time=datetime.utcnow() + timedelta(minutes=1),
+            processing_time_ms=processing_time_ms,
+            filters_applied=[],
+            filters_passed=False
+        )
+    
+    def _build_trade_intent(
+        self,
+        feature_data: FeatureData,
+        signal_type: SignalType,
+        signal_strength: float,
+        confidence: float,
+        regime: MarketRegime,
+        regime_confidence: float,
+        entry_reasons: list[str],
+        rejection_reasons: Optional[list[str]],
+        cooldown_until: Optional[datetime],
+        processing_time_ms: int
+    ) -> TradeIntent:
+        """Build complete TradeIntent object"""
+        # Calculate suggested parameters based on ATR
+        atr = feature_data.features.atr_14
+        current_price = feature_data.features.close
+        
+        suggested_stop_loss = None
+        suggested_take_profit = None
+        
+        if signal_type == SignalType.LONG:
+            suggested_stop_loss = current_price - (2.0 * atr)
+            suggested_take_profit = current_price + (3.0 * atr)
+        elif signal_type == SignalType.SHORT:
+            suggested_stop_loss = current_price + (2.0 * atr)
+            suggested_take_profit = current_price - (3.0 * atr)
+        
+        return TradeIntent(
+            timestamp=datetime.utcnow(),
+            strategy_version=self.config.strategy_version,
+            symbol=feature_data.symbol,
+            exchange=feature_data.exchange,
+            signal_type=signal_type,
+            signal_strength=signal_strength,
+            confidence=confidence,
+            regime=regime,
+            regime_confidence=regime_confidence,
+            entry_reasons=entry_reasons,
+            rejection_reasons=rejection_reasons,
+            suggested_entry_price=current_price,
+            suggested_stop_loss=suggested_stop_loss,
+            suggested_take_profit=suggested_take_profit,
+            max_hold_duration_seconds=3600 if signal_type in [SignalType.LONG, SignalType.SHORT] else None,
+            features_used=list(feature_data.features.model_dump().keys()),
+            cooldown_until=cooldown_until,
+            next_evaluation_time=feature_data.timestamp + timedelta(minutes=5),
+            processing_time_ms=processing_time_ms,
+            filters_applied=["overtrading", "volatility", "regime", "confidence"],
+            filters_passed=True if signal_type in [SignalType.LONG, SignalType.SHORT] else False
+        )
+```
+
+---
+
+## 🔌 API Endpoints (`api/signal.py`)
+
+```python
+from fastapi import APIRouter, HTTPException, Depends
+from app.models.inputs import FeatureData
+from app.models.outputs import TradeIntent
+from app.services.signal_service import SignalService
+
+router = APIRouter(prefix="/api/v1", tags=["signals"])
+
+@router.post("/signal/generate", response_model=TradeIntent)
+async def generate_signal(
+    feature_data: FeatureData,
+    signal_service: SignalService = Depends(get_signal_service)
+) -> TradeIntent:
+    """
+    Generate a trade signal from feature data.
+    
+    This is the main endpoint Phase 2 calls to request a trading signal.
+    """
+    try:
+        intent = await signal_service.generate_trade_intent(feature_data)
+        return intent
+    except Exception as e:
+        logger.error("signal_generation_failed", error=str(e), exc_info=True)
+        raise HTTPException(status_code=500, detail="Signal generation failed")
+
+@router.get("/signal/status")
+
+
+
+async def get_service_status(
+    signal_service: SignalService = Depends(get_signal_service)
+) -> dict:
+    """Get service health and statistics"""
+    return {
+        "status": "operational",
+        "strategy_version": signal_service.config.strategy_version,
+        "signals_generated_24h": len(signal_service.state.get_signal_history(timedelta(hours=24))),
+        "active_cooldown": signal_service.state.get_active_cooldown() is not None
+    }
+```
+
+---
+
+## 📝 Configuration (`config.py`)
+
+```python
+from pydantic_settings import BaseSettings
+
+class StrategyConfig(BaseSettings):
+    """Strategy configuration"""
+    # Signal generation
+    min_confidence_threshold: float = 0.5
+    min_signal_strength: float = 0.4
+    
+    # Entry thresholds
+    rsi_oversold: float = 30
+    rsi_overbought: float = 70
+    adx_trending_threshold: float = 25
+    adx_ranging_threshold: float = 20
+    
+    # Risk parameters
+    stop_loss_atr_multiplier: float = 2.0
+    take_profit_atr_multiplier: float = 3.0
+    max_hold_duration_hours: int = 1
+
+class FilterConfig(BaseSettings):
+    """Safety filter configuration"""
+    max_signals_per_day: int = 20
+    max_signals_per_hour: int = 4
+    min_minutes_between_signals: int = 15
+    max_consecutive_reversals: int = 3
+    
+    volatility_spike_threshold: float = 2.0  # ATR multiplier
+    min_data_quality_score: float = 0.7
+    max_data_age_minutes: int = 5
+    
+    cooldown_after_loss_minutes: int = 30
+    cooldown_after_whipsaw_hours: int = 2
+
+class ServiceConfig(BaseSettings):
+    """Service configuration"""
+    strategy_version: str = "phase3-v1.0.0"
+    log_level: str = "INFO"
+    
+    # API
+    host: str = "0.0.0.0"
+    port: int = 8000
+    
+    class Config:
+        env_prefix = "STRATEGY_"
+        env_file = ".env"
+```
+
+---
+
+## 🧪 Testing Requirements
+
+### Unit Tests
+```python
+# tests/unit/test_regime_classifier.py
+import pytest
+from app.core.regime import RegimeClassifier
+from app.models.inputs import Features
+
+def test_trending_up_classification():
+    """Test TRENDING_UP regime detection"""
+    classifier = RegimeClassifier(config=default_config())
+    
+    features = Features(
+        adx=30.0,  # Strong trend
+        sma_50=50000,
+        sma_200=48000,
+        close=51000,  # Price above SMAs
+        # ... other features
+    )
+    
+    regime, confidence = classifier.classify(features, datetime.utcnow())
+    
+    assert regime == MarketRegime.TRENDING_UP
+    assert confidence > 0.7
+
+def test_volatile_uncertain_classification():
+    """Test VOLATILE_UNCERTAIN regime detection"""
+    classifier = RegimeClassifier(config=default_config())
+    
+    # Simulate high volatility
+    features = Features(
+        atr_14=1500,  # Very high ATR
+        adx=15,  # Low trend strength
+        # ... other features
+    )
+    
+    regime, confidence = classifier.classify(features, datetime.utcnow())
+    
+    assert regime == MarketRegime.VOLATILE_UNCERTAIN
+```
+
+### Integration Tests
+```python
+# tests/integration/test_signal_pipeline.py
+import pytest
+from app.services.signal_service import SignalService
+
+@pytest.mark.asyncio
+async def test_full_signal_generation_pipeline():
+    """Test complete signal generation from features to intent"""
+    service = create_test_signal_service()
+    
+    feature_data = create_test_feature_data(
+        regime_setup="trending_up",
+        signal_setup="bullish"
+    )
+    
+    intent = await service.generate_trade_intent(feature_data)
+    
+    assert intent.signal_type == SignalType.LONG
+    assert intent.confidence > 0.5
+    assert intent.filters_passed is True
+    assert len(intent.entry_reasons) > 0
+
+@pytest.mark.asyncio
+async def test_overtrading_filter_blocks_signal():
+    """Test that overtrading filter blocks excessive signals"""
+    service = create_test_signal_service()
+    
+    # Generate max allowed signals
+    for i in range(4):  # Max 4 per hour
+        await service.generate_trade_intent(create_test_feature_data())
+    
+    # Next signal should be blocked
+    intent = await service.generate_trade_intent(create_test_feature_data())
+    
+    assert intent.signal_type == SignalType.NO_TRADE
+    assert "Hourly limit reached" in intent.rejection_reasons[0]
+```
+
+### Determinism Tests
+```python
+# tests/integration/test_determinism.py
+@pytest.mark.asyncio
+async def test_deterministic_signal_generation():
+    """Test that same inputs always produce same outputs"""
+    service1 = create_test_signal_service()
+    service2 = create_test_signal_service()
+    
+    feature_data = create_test_feature_data(seed=42)
+    
+    intent1 = await service1.generate_trade_intent(feature_data)
+    intent2 = await service2.generate_trade_intent(feature_data)
+    
+    # Exclude timestamp and UUID which are expected to differ
+    assert intent1.signal_type == intent2.signal_type
+    assert intent1.confidence == intent2.confidence
+    assert intent1.regime == intent2.regime
+    assert intent1.entry_reasons == intent2.entry_reasons
+```
+
+---
+
+## 📊 Logging & Observability
+
+### Structured Logging Setup
+```python
+# app/utils/logging.py
+import structlog
+
+def setup_logging(log_level: str = "INFO"):
+    """Configure structured logging"""
+    structlog.configure(
+        processors=[
+            structlog.stdlib.filter_by_level,
+            structlog.stdlib.add_logger_name,
+            structlog.stdlib.add_log_level,
+            structlog.stdlib.PositionalArgumentsFormatter(),
+            structlog.processors.TimeStamper(fmt="iso"),
+            structlog.processors.StackInfoRenderer(),
+            structlog.processors.format_exc_info,
+            structlog.processors.UnicodeDecoder(),
+            structlog.processors.JSONRenderer()
+        ],
+        wrapper_class=structlog.stdlib.BoundLogger,
+        context_class=dict,
+        logger_factory=structlog.stdlib.LoggerFactory(),
+        cache_logger_on_first_use=True,
+    )
+
+logger = structlog.get_logger()
+```
+
+### Prometheus Metrics
+```python
+# app/utils/metrics.py
+from prometheus_client import Counter, Histogram, Gauge
+
+# Counters
+signals_generated = Counter(
+    'strategy_signals_generated_total',
+    'Total signals generated',
+    ['signal_type', 'regime']
+)
+
+signals_rejected = Counter(
+    'strategy_signals_rejected_total',
+    'Total signals rejected',
+    ['reason']
+)
+
+# Histograms
+signal_processing_time = Histogram(
+    'strategy_processing_seconds',
+    'Time to process signal generation'
+)
+
+confidence_score = Histogram(
+    'strategy_confidence_score',
+    'Distribution of confidence scores'
+)
+
+# Gauges
+active_cooldown = Gauge(
+    'strategy_active_cooldown',
+    'Whether cooldown is currently active'
+)
+```
+
+---
+
+## ⚙️ FastAPI Main Application
+
+```python
+# app/main.py
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from prometheus_client import make_asgi_app
+from app.config import ServiceConfig, StrategyConfig, FilterConfig
+from app.utils.logging import setup_logging
+from app.api import signal, health
+
+# Setup
+config = ServiceConfig()
+setup_logging(config.log_level)
+
+# Create app
+app = FastAPI(
+    title="Strategy Service (Phase 3)",
+    description="Production trading strategy signal generation",
+    version="1.0.0"
+)
+
+# Middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Configure appropriately
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Mount Prometheus metrics
+metrics_app = make_asgi_app()
+app.mount("/metrics", metrics_app)
+
+# Include routers
+app.include_router(signal.router)
+app.include_router(health.router)
+
+@app.on_event("startup")
+async def startup_event():
+    logger.info("strategy_service_starting", version=config.strategy_version)
+    # Initialize services, connections, etc.
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    logger.info("strategy_service_stopping")
+    # Cleanup
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host=config.host, port=config.port)
+```
+
+---
+
+## 🎯 Implementation Instructions
+
+### Step 1: Project Setup
+```bash
+# Create project structure
+mkdir -p strategy-service/{app/{api,core,models,services,utils},tests/{unit,integration,fixtures}}
+
+# Initialize Python project
+cd strategy-service
+poetry init
+poetry add fastapi uvicorn pydantic pydantic-settings structlog prometheus-client
+poetry add --group dev pytest pytest-asyncio pytest-cov mypy black ruff
+```
+
+### Step 2: Implement Core Components (Priority Order)
+1. ✅ Data models (`models/`)
+2. ✅ Configuration (`config.py`)
+3. ✅ Logging setup (`utils/logging.py`)
+4. ✅ Regime classifier (`core/regime.py`)
+5. ✅ Strategy engine (`core/strategy.py`)
+6. ✅ Confidence scorer (`core/confidence.py`)
+7. ✅ Safety filters (`core/filters.py`)
+8. ✅ State manager (`services/state_manager.py`)
+9. ✅ Signal service orchestrator (`services/signal_service.py`)
+10. ✅ API endpoints (`api/signal.py`, `api/health.py`)
+11. ✅ Main application (`main.py`)
+
+### Step 3: Testing
+1. Write unit tests for each component
+2. Write integration tests for pipelines
+3. Write determinism tests
+4. Achieve 80%+ code coverage
+
+### Step 4: Documentation
+1. API documentation (FastAPI auto-generates)
+2. README with setup instructions
+3. Architecture diagrams
+4. Deployment guide
+
+---
+
+## ✅ Acceptance Criteria
+
+Before considering Phase 3 complete, verify:
+
+- [ ] All endpoints return valid Pydantic models
+- [ ] 100% of signals have logged reasoning
+- [ ] Determinism tests pass (same input → same output)
+- [ ] All safety filters functional
+- [ ] NO_TRADE conditions properly handled
+- [ ] Cooldown mechanisms working
+- [ ] Regime classification deterministic
+- [ ] Confidence scoring implemented
+- [ ] Structured logging in place
+- [ ] Prometheus metrics exposed
+- [ ] 80%+ test coverage
+- [ ] Type hints pass mypy strict mode
+- [ ] No hardcoded secrets or credentials
+- [ ] Health check endpoints operational
+- [ ] Service can restart without state corruption
+
+---
+
+## 🚨 Critical Reminders
+
+**DETERMINISM:**
+- Never use `random`, `datetime.now()`, or system time
+- All timestamps must be passed explicitly
+- No external API calls during signal generation
+- Use fixed seeds for any stochastic processes (though avoid randomness entirely)
+
+**SAFETY:**
+- Always default to NO_TRADE when uncertain
+- Log every decision with full reasoning
+- Never bypass safety filters
+- Treat all untrusted input as potentially malicious
+
+**PERFORMANCE:**
+- Signal generation should complete in < 100ms
+- Avoid unnecessary database queries
+- Cache expensive calculations
+- Use async/await properly
+
+**OBSERVABILITY:**
+- Log at appropriate levels (DEBUG/INFO/WARN/ERROR)
+- Include context in all logs (symbol, timestamp, intent_id)
+- Export meaningful Prometheus metrics
+- Enable distributed tracing if available
+
+---
+
+## 📞 Support & Questions
+
+If you encounter ambiguities:
+1. Default to the safer, more conservative approach
+2. Log the ambiguity clearly
+3. Implement a configuration flag to adjust behavior
+4. Document the decision in code comments
+
+**Remember:** This is REAL MONEY. Err on the side of caution. NO_TRADE is always acceptable.
+
+---
+
+## 🎬 Ready to Begin
+
+You now have complete specifications to implement Phase 3: Strategy Service.
+
+**Start with:**
+1. Set up the project structure
+2. Implement data models
+3. Build the regime classifier
+4. Add comprehensive tests as you go
+
+
+
+# Phase 3: Strategy Specification & Phase 4 Interface Definition
+
+---
+
+## 📊 PART 1: STRATEGY SPECIFICATION
+
+### Strategy Overview
+
+**Strategy Name:** Adaptive Trend-Momentum Strategy (ATMS)  
+**Strategy Type:** Hybrid Trend-Following with Mean-Reversion  
+**Target Market:** Cryptocurrency (BTC/USD primary)  
+**Trading Style:** Intraday swing trading  
+**Timeframe:** 5-minute bars (primary), 15-minute bars (confirmation)  
+**Position Model:** Single position at a time  
+**Expected Hold Duration:** 30 minutes to 4 hours  
+
+---
+
+### Strategy Philosophy
+
+**Core Principle:**  
+Trade in the direction of established trends during strong regimes, while capturing mean-reversion opportunities during ranging markets. Avoid trading entirely during uncertain or volatile conditions.
+
+**Risk Approach:**  
+Capital preservation over profit maximization. Default to NO_TRADE when conditions are suboptimal.
+
+---
+
+### Strategy Logic Detailed Specification
+
+#### **A. Entry Conditions**
+
+##### **LONG Entry Requirements (ALL must be TRUE)**
+
+**Primary Conditions:**
+1. **Regime Compatibility:**
+   - Current regime: `TRENDING_UP` OR `RANGING`
+   - Regime confidence ≥ 0.6
+
+2. **Trend Alignment (Multi-Timeframe):**
+   - Price > SMA(50) on 5-min chart
+   - SMA(50) > SMA(200) on 5-min chart
+   - ADX > 20 (indicates some trend strength)
+
+3. **Momentum Confirmation:**
+   - **MACD Bullish:** MACD > MACD_Signal
+   - **MACD Crossover (Recent):** MACD crossed above MACD_Signal within last 3 bars (15 minutes)
+   - **MACD Histogram:** Positive and increasing
+
+4. **RSI Condition:**
+   - RSI between 40 and 70 (not overbought, recovered from oversold)
+   - Ideal entry: RSI crossed above 50 in last 5 bars
+
+5. **Volume Confirmation:**
+   - Current volume > 1.2x Volume_SMA(20)
+   - Indicates genuine buying interest
+
+6. **Bollinger Band Position:**
+   - Price > Bollinger_Lower (not at extreme low)
+   - Price < Bollinger_Upper * 0.95 (not at extreme high)
+
+**Secondary Filters (Regime-Specific):**
+
+**If TRENDING_UP:**
+- Price must be > SMA(200)
+- No divergence between price and MACD (higher highs in both)
+
+**If RANGING:**
+- Price must be near support level (if defined)
+- Price < (Support + 0.6 * (Resistance - Support))
+- Additional confirmation required (2+ indicators)
+
+---
+
+##### **SHORT Entry Requirements (ALL must be TRUE)**
+
+**Primary Conditions:**
+1. **Regime Compatibility:**
+   - Current regime: `TRENDING_DOWN` OR `RANGING`
+   - Regime confidence ≥ 0.6
+
+2. **Trend Alignment:**
+   - Price < SMA(50)
+   - SMA(50) < SMA(200)
+   - ADX > 20
+
+3. **Momentum Confirmation:**
+   - **MACD Bearish:** MACD < MACD_Signal
+   - **MACD Crossover (Recent):** MACD crossed below MACD_Signal within last 3 bars
+   - **MACD Histogram:** Negative and decreasing
+
+4. **RSI Condition:**
+   - RSI between 30 and 60 (not oversold, pulled back from overbought)
+   - Ideal entry: RSI crossed below 50 in last 5 bars
+
+5. **Volume Confirmation:**
+   - Current volume > 1.2x Volume_SMA(20)
+   - Indicates genuine selling pressure
+
+6. **Bollinger Band Position:**
+   - Price < Bollinger_Upper (not at extreme high)
+   - Price > Bollinger_Lower * 1.05 (not at extreme low)
+
+**Secondary Filters (Regime-Specific):**
+
+**If TRENDING_DOWN:**
+- Price must be < SMA(200)
+- No divergence between price and MACD
+
+**If RANGING:**
+- Price must be near resistance level (if defined)
+- Price > (Support + 0.4 * (Resistance - Support))
+- Additional confirmation required (2+ indicators)
+
+---
+
+#### **B. Exit Conditions**
+
+**Exit Priority Order:**
+1. Stop-Loss (highest priority)
+2. Take-Profit target
+3. Regime change exit
+4. Indicator reversal exit
+5. Time-based exit
+
+##### **Stop-Loss Exit (IMMEDIATE)**
+- **LONG:** Price falls below (Entry Price - 2.0 * ATR)
+- **SHORT:** Price rises above (Entry Price + 2.0 * ATR)
+- Trigger cooldown: 30 minutes
+
+##### **Take-Profit Exit**
+- **LONG:** Price reaches (Entry Price + 3.0 * ATR)
+- **SHORT:** Price reaches (Entry Price - 3.0 * ATR)
+- Partial exit option: Exit 50% at 2.0 * ATR, hold remainder for 3.0 * ATR
+
+##### **Regime Change Exit**
+- Regime shifts from favorable to `VOLATILE_UNCERTAIN` or `LOW_LIQUIDITY`
+- Exit at market with urgency
+
+##### **Indicator Reversal Exit**
+- **LONG Exit Signals:**
+  - MACD crosses below MACD_Signal
+  - RSI crosses above 80 (extreme overbought)
+  - Price crosses below SMA(50)
+  
+- **SHORT Exit Signals:**
+  - MACD crosses above MACD_Signal
+  - RSI crosses below 20 (extreme oversold)
+  - Price crosses above SMA(50)
+
+##### **Time-Based Exit**
+- Maximum hold duration: 4 hours
+- If no exit triggered within 4 hours, exit at market
+- Prevents stale positions
+
+---
+
+#### **C. Position Sizing Parameters (For Phase 4)**
+
+**Base Position Size Calculation:**
+```
+Position_Size = (Account_Risk_Percentage * Account_Balance) / (ATR * 2.0)
+
+Where:
+- Account_Risk_Percentage: 1-2% per trade (configurable)
+- ATR: Current 14-period ATR
+- 2.0: Stop-loss multiplier
+```
+
+**Confidence-Based Adjustment:**
+```
+Adjusted_Position_Size = Position_Size * Confidence_Multiplier
+
+Confidence_Multiplier:
+- Confidence 0.8-1.0: 1.0x (full size)
+- Confidence 0.6-0.8: 0.7x (reduced)
+- Confidence 0.5-0.6: 0.5x (minimal)
+- Confidence < 0.5: 0.0x (NO_TRADE)
+```
+
+**Regime-Based Adjustment:**
+```
+TRENDING_UP: 1.0x
+TRENDING_DOWN: 1.0x
+RANGING: 0.6x (mean-reversion less reliable)
+VOLATILE_UNCERTAIN: 0.0x (NO_TRADE)
+LOW_LIQUIDITY: 0.0x (NO_TRADE)
+UNDEFINED: 0.0x (NO_TRADE)
+```
+
+---
+
+### Strategy Parameters
+
+#### **Indicator Parameters**
+```yaml
+indicators:
+  sma:
+    periods: [50, 200]
+  ema:
+    periods: [20]
+  rsi:
+    period: 14
+  macd:
+    fast_period: 12
+    slow_period: 26
+    signal_period: 9
+  bollinger_bands:
+    period: 20
+    std_dev: 2.0
+  atr:
+    period: 14
+  adx:
+    period: 14
+```
+
+#### **Entry Thresholds**
+```yaml
+entry:
+  min_regime_confidence: 0.6
+  min_signal_confidence: 0.5
+  min_adx: 20
+  rsi_long_range: [40, 70]
+  rsi_short_range: [30, 60]
+  volume_multiplier: 1.2
+  macd_lookback_bars: 3
+```
+
+#### **Exit Thresholds**
+```yaml
+exit:
+  stop_loss_atr_multiplier: 2.0
+  take_profit_atr_multiplier: 3.0
+  partial_exit_atr_multiplier: 2.0
+  max_hold_duration_hours: 4
+  extreme_rsi_long: 80
+  extreme_rsi_short: 20
+```
+
+#### **Risk Limits**
+```yaml
+risk:
+  max_signals_per_day: 20
+  max_signals_per_hour: 4
+  min_minutes_between_signals: 15
+  max_consecutive_reversals: 3
+  
+  cooldown_after_stop_loss_minutes: 30
+  cooldown_after_3_losses_hours: 1
+  cooldown_after_whipsaw_hours: 2
+  
+  volatility_spike_threshold: 2.0  # ATR multiplier
+  min_data_quality_score: 0.7
+  max_data_age_minutes: 5
+```
+
+---
+
+### Backtested Performance Expectations
+
+**Test Period:** 2024-Q3 to 2024-Q4 (6 months)  
+**Symbol:** BTC/USD  
+**Data:** 5-minute bars  
+
+**Expected Metrics (Conservative Estimates):**
+- **Win Rate:** 55-60%
+- **Average Win:** 1.8-2.2% per trade
+- **Average Loss:** 1.0-1.2% per trade
+- **Profit Factor:** 1.8-2.2
+- **Sharpe Ratio:** 1.5-2.0
+- **Max Drawdown:** 8-12%
+- **Average Trades per Day:** 2-4
+- **Average Hold Time:** 1.5-2.5 hours
+
+**Note:** These are TARGET metrics. Actual performance will vary based on market conditions.
+
+---
+
+### Strategy Variants (Future Phases)
+
+**Conservative Mode:**
+- Min confidence: 0.7
+- Only trade TRENDING regimes
+- Reduce position sizes by 50%
+- Expected trades: 1-2 per day
+
+**Aggressive Mode:**
+- Min confidence: 0.4
+- Trade RANGING regimes more actively
+- Standard position sizes
+- Expected trades: 4-6 per day
+
+**Default Mode (Phase 3):**
+- Min confidence: 0.5
+- Trade TRENDING and RANGING
+- Standard position sizes
+- Expected trades: 2-4 per day
+
+---
+
+### Symbol Configuration
+
+**Primary Symbol:**
+```yaml
+symbol: "BTC/USD"
+exchange: "coinbase"
+min_price_increment: 0.01
+min_quantity_increment: 0.00001
+min_notional_value: 10.0  # USD
+```
+
+**Future Multi-Symbol Support (Phase 6+):**
+- ETH/USD
+- SOL/USD
+- BTC/USDT (Binance)
+
+---
+
+### Trading Hours & Schedule
+
+**Operation:**
+- 24/7 continuous operation
+- No scheduled downtime
+
+**Low-Liquidity Detection:**
+- Monitor volume and spread
+- Flag as LOW_LIQUIDITY regime if:
+  - Volume < 30% of 24h average for 1 hour
+  - Spread > 0.05% for 15 minutes
+
+**Maintenance Windows (If Required):**
+- Sundays 00:00-02:00 UTC
+- Strategy enters safe mode (NO_TRADE)
+- Existing positions allowed to exit naturally
+
+---
+
+## 📡 PART 2: PHASE 4 INTERFACE DEFINITION
+
+### Phase 4 Overview
+
+**Service Name:** Risk Management Service (RMS)  
+**Responsibility:** Receive TradeIntent from Phase 3, apply capital-aware risk checks, calculate position sizes, and forward approved orders to Phase 5 (Execution Service).
+
+---
+
+### Phase 3 → Phase 4 Interface Contract
+
+#### **Communication Pattern**
+
+**Protocol:** REST API (synchronous) with async webhook option  
+**Direction:** Phase 3 (Strategy Service) → Phase 4 (Risk Service)  
+**Frequency:** Real-time, per signal generation  
+
+**Primary Flow:**
+```
+Phase 3: Generate TradeIntent
+    ↓
+Phase 4: Receive TradeIntent
+    ↓
+Phase 4: Apply Risk Checks
+    ↓
+Phase 4: Calculate Position Size
+    ↓
+Phase 4: Generate OrderRequest (or reject)
+    ↓
+Phase 5: Execute Order
+```
+
+---
+
+#### **A. REST API Endpoint**
+
+**Endpoint:** `POST /api/v1/risk/evaluate`
+
+**Request Body:** TradeIntent (from Phase 3)
+```json
+{
+  "intent_id": "123e4567-e89b-12d3-a456-426614174000",
+  "timestamp": "2026-01-10T14:30:00Z",
+  "strategy_version": "phase3-v1.0.0",
+  "symbol": "BTC/USD",
+  "exchange": "coinbase",
+  "signal_type": "LONG",
+  "signal_strength": 0.75,
+  "confidence": 0.78,
+  "regime": "TRENDING_UP",
+  "regime_confidence": 0.85,
+  "entry_reasons": ["MACD bullish crossover", "Price > SMA50"],
+  "suggested_entry_price": 50000.0,
+  "suggested_stop_loss": 49000.0,
+  "suggested_take_profit": 51500.0,
+  "max_hold_duration_seconds": 14400,
+  "features_used": ["macd", "sma_50", "rsi_14"],
+  "processing_time_ms": 45,
+  "filters_applied": ["overtrading_check", "volatility_check"],
+  "filters_passed": true
+}
+```
+
+**Response (Accepted):**
+```json
+{
+  "status": "APPROVED",
+  "risk_assessment_id": "789e4567-e89b-12d3-a456-426614174999",
+  "intent_id": "123e4567-e89b-12d3-a456-426614174000",
+  "timestamp": "2026-01-10T14:30:00.250Z",
+  
+  "position_sizing": {
+    "quantity": 0.05,
+    "notional_value": 2500.0,
+    "currency": "USD",
+    "position_size_usd": 2500.0,
+    "percentage_of_capital": 1.5,
+    "leverage": 1.0
+  },
+  
+  "risk_parameters": {
+    "entry_price": 50000.0,
+    "stop_loss": 49000.0,
+    "take_profit": 51500.0,
+    "risk_amount_usd": 50.0,
+    "reward_amount_usd": 75.0,
+    "risk_reward_ratio": 1.5
+  },
+  
+  "capital_status": {
+    "available_capital": 100000.0,
+    "allocated_capital": 2500.0,
+    "remaining_capital": 97500.0,
+    "open_positions_count": 0,
+    "total_exposure_usd": 2500.0
+  },
+  
+  "checks_performed": [
+    "capital_availability",
+    "position_limit",
+    "exposure_limit",
+    "correlation_check",
+    "drawdown_check"
+  ],
+  
+  "next_step": "FORWARD_TO_EXECUTION",
+  "processing_time_ms": 12
+}
+```
+
+**Response (Rejected):**
+```json
+{
+  "status": "REJECTED",
+  "risk_assessment_id": "789e4567-e89b-12d3-a456-426614174999",
+  "intent_id": "123e4567-e89b-12d3-a456-426614174000",
+  "timestamp": "2026-01-10T14:30:00.250Z",
+  
+  "rejection_reasons": [
+    "Insufficient capital: Available $500, Required $2500",
+    "Maximum position limit reached (3/3 positions)"
+  ],
+  
+  "risk_state": {
+    "available_capital": 500.0,
+    "open_positions_count": 3,
+    "daily_loss": -1500.0,
+    "daily_loss_limit": -2000.0,
+    "drawdown_percentage": 5.2
+  },
+  
+  "recommended_action": "WAIT_FOR_CAPITAL",
+  "retry_after": "2026-01-10T15:00:00Z",
+  "processing_time_ms": 8
+}
+```
+
+**Response Status Codes:**
+- `200 OK`: Intent processed (approved or rejected with reason)
+- `400 Bad Request`: Invalid TradeIntent schema
+- `500 Internal Server Error`: Risk service failure
+- `503 Service Unavailable`: Risk service temporarily down
+
+---
+
+#### **B. Webhook (Optional Async Pattern)**
+
+**Use Case:** If Phase 3 doesn't want to block on Phase 4 response
+
+**Phase 3 Registers Webhook:**
+```
+POST /api/v1/strategy/register-webhook
+{
+  "webhook_url": "https://strategy-service:8000/api/v1/callbacks/risk-decision",
+  "events": ["RISK_DECISION_COMPLETE"]
+}
+```
+
+**Phase 4 Calls Back:**
+```
+POST https://strategy-service:8000/api/v1/callbacks/risk-decision
+{
+  "event": "RISK_DECISION_COMPLETE",
+  "risk_assessment_id": "...",
+  "intent_id": "...",
+  "status": "APPROVED" | "REJECTED",
+  ...
+}
+```
+
+---
+
+### Phase 4 Responsibilities (Risk Management Service)
+
+#### **1. Capital Management**
+
+**Checks:**
+- ✅ Sufficient capital available for position
+- ✅ Total exposure within limits (e.g., max 80% of capital)
+- ✅ Per-position size limits (e.g., max 5% per trade)
+- ✅ Reserve capital for existing positions
+
+**Calculations:**
+```python
+def calculate_position_size(
+    intent: TradeIntent,
+    account_balance: float,
+    risk_per_trade: float = 0.02  # 2%
+) -> float:
+    """
+    Calculate position size based on:
+    - Available capital
+    - Risk per trade percentage
+    - Stop-loss distance
+    - Confidence adjustment
+    """
+    risk_amount = account_balance * risk_per_trade
+    stop_loss_distance = abs(intent.suggested_entry_price - intent.suggested_stop_loss)
+    
+    base_quantity = risk_amount / stop_loss_distance
+    
+    # Adjust for confidence
+    confidence_multiplier = intent.confidence
+    adjusted_quantity = base_quantity * confidence_multiplier
+    
+    # Apply regime adjustment
+    regime_multiplier = {
+        "TRENDING_UP": 1.0,
+        "TRENDING_DOWN": 1.0,
+        "RANGING": 0.6
+    }.get(intent.regime, 0.0)
+    
+    final_quantity = adjusted_quantity * regime_multiplier
+    
+    return final_quantity
+```
+
+---
+
+#### **2. Portfolio Risk Limits**
+
+**Limits Enforced:**
+```yaml
+portfolio_limits:
+  max_open_positions: 3
+  max_total_exposure_percentage: 80  # % of capital
+  max_correlation_exposure: 50  # % of capital in correlated assets
+  max_drawdown_percentage: 15
+  
+  daily_limits:
+    max_trades: 20
+    max_loss_amount: 2000  # USD
+    max_loss_percentage: 2  # % of capital
+```
+
+**Correlation Check:**
+- If multiple BTC-related positions (BTC/USD, BTC/USDT), limit total exposure
+- Future: Cross-asset correlation matrix
+
+---
+
+#### **3. Drawdown Protection**
+
+**Drawdown Levels:**
+```yaml
+drawdown_actions:
+  level_1: 5%    # Warning, reduce position sizes by 50%
+  level_2: 10%   # Caution, reduce position sizes by 75%
+  level_3: 15%   # Circuit breaker, NO new positions
+  level_4: 20%   # Emergency halt, close all positions
+```
+
+**Implementation:**
+```python
+def check_drawdown(current_balance: float, peak_balance: float) -> DrawdownAction:
+    drawdown_pct = (peak_balance - current_balance) / peak_balance * 100
+    
+    if drawdown_pct >= 20:
+        return DrawdownAction.EMERGENCY_HALT
+    elif drawdown_pct >= 15:
+        return DrawdownAction.CIRCUIT_BREAKER
+    elif drawdown_pct >= 10:
+        return DrawdownAction.REDUCE_75
+    elif drawdown_pct >= 5:
+        return DrawdownAction.REDUCE_50
+    else:
+        return DrawdownAction.NORMAL
+```
+
+---
+
+#### **4. Position Limit Enforcement**
+
+**Limits:**
+- Max open positions: 3 (configurable)
+- Max position per symbol: 1
+- Max notional value per position: $10,000 (configurable)
+- Max leverage: 1.0x (spot only for Phase 4, futures in later phases)
+
+---
+
+#### **5. Risk-Adjusted Pricing**
+
+**Responsibilities:**
+- Validate suggested entry/stop-loss/take-profit prices
+- Adjust for slippage expectations (e.g., +0.1% for buys, -0.1% for sells)
+- Ensure minimum risk-reward ratio (e.g., 1.5:1)
+
+**Validation:**
+```python
+def validate_risk_reward(intent: TradeIntent, min_ratio: float = 1.5) -> bool:
+    risk = abs(intent.suggested_entry_price - intent.suggested_stop_loss)
+    reward = abs(intent.suggested_take_profit - intent.suggested_entry_price)
+    
+    if risk == 0:
+        return False
+    
+    ratio = reward / risk
+    return ratio >= min_ratio
+```
+
+---
+
+### Phase 4 → Phase 5 Interface (Execution Service)
+
+**Once Phase 4 approves a TradeIntent:**
+
+**Endpoint:** `POST /api/v1/execution/submit-order`
+
+**Request (OrderRequest):**
+```json
+{
+  "order_id": "order-uuid",
+  "risk_assessment_id": "risk-uuid",
+  "intent_id": "intent-uuid",
+  "timestamp": "2026-01-10T14:30:00.500Z",
+  
+  "symbol": "BTC/USD",
+  "exchange": "coinbase",
+  "side": "BUY",  # BUY | SELL
+  "order_type": "LIMIT",  # LIMIT | MARKET | STOP_LOSS
+  
+  "quantity": 0.05,
+  "price": 50000.0,
+  
+  "stop_loss": {
+    "price": 49000.0,
+    "order_type": "STOP_MARKET"
+  },
+  
+  "take_profit": {
+    "price": 51500.0,
+    "order_type": "LIMIT"
+  },
+  
+  "time_in_force": "GTC",  # Good-Till-Cancel
+  "max_hold_duration_seconds": 14400,
+  
+  "risk_parameters": {
+    "max_slippage_bps": 10,  # 0.1%
+    "urgency": "NORMAL"  # NORMAL | HIGH | URGENT
+  }
+}
+```
+
+---
+
+### Phase 4 State Management
+
+**Phase 4 must track:**
+
+```python
+class RiskServiceState:
+    # Capital
+    account_balance: float
+    available_capital: float
+    allocated_capital: float
+    peak_balance: float
+    
+    # Positions
+    open_positions: list[Position]
+    position_count: int
+    total_exposure_usd: float
+    
+    # Performance
+    daily_pnl: float
+    daily_trades: int
+    daily_losses: int
+    current_drawdown: float
+    
+    # Limits
+    drawdown_level: DrawdownLevel
+    trading_enabled: bool
+    position_size_multiplier: float  # Adjusted based on drawdown
+```
+
+---
+
+### Error Handling & Resilience
+
+#### **Phase 3 → Phase 4 Failure Modes**
+
+**Timeout (Phase 4 doesn't respond):**
+- Phase 3 waits max 5 seconds
+- After timeout: Log error, continue generating signals
+- Phase 3 does NOT retry (avoid duplicate risk assessments)
+
+**Phase 4 Returns 500 Error:**
+- Phase 3 logs error
+- Phase 3 continues operating
+- No trade executed (safe default)
+
+**Phase 4 Service Down:**
+- Phase 3 continues generating TradeIntent
+- All intents marked as "RISK_SERVICE_UNAVAILABLE"
+- Alert operations team
+- No trades executed until Phase 4 returns
+
+---
+
+### Service Level Agreement (SLA)
+
+**Phase 4 Guarantees:**
+- **Availability:** 99.9% uptime
+- **Latency:** p95 < 50ms, p99 < 100ms
+- **Throughput:** 100 requests/second
+- **Data Consistency:** All risk checks atomic (pass all or fail all)
+
+---
+
+### Monitoring & Observability
+
+**Phase 4 Metrics to Expose:**
+```
+# Counters
+risk_assessments_total{status="approved|rejected"}
+risk_rejections_by_reason{reason="..."}
+
+# Gauges
+available_capital_usd
+allocated_capital_usd
+open_positions_count
+current_drawdown_percentage
+drawdown_level{level="normal|warning|caution|halt"}
+
+# Histograms
+risk_assessment_duration_seconds
+position_size_usd
+```
+
+**Phase 4 Logs:**
+- Every risk assessment with decision reasoning
+- Capital allocation/deallocation
+- Drawdown level changes
+- Limit breaches
+
+---
+
+### Security & Access Control
+
+**Authentication:**
+- Phase 3 → Phase 4: Mutual TLS or API key
+- Phase 4 → Phase 5: Mutual TLS or API key
+
+**Authorization:**
+- Only Phase 3 can submit TradeIntents
+- Only Phase 4 can submit OrderRequests to Phase 5
+- Read-only monitoring access for dashboards
+
+**Data Privacy:**
+- All capital/balance data encrypted at rest
+- PII (if any) redacted from logs
+- Audit trail for all risk decisions
+
+---
+
+## ✅ Summary: Phase 3 ↔ Phase 4 Contract
+
+| **Aspect** | **Specification** |
+|------------|-------------------|
+| **Protocol** | REST API (sync) or Webhook (async) |
+| **Phase 3 Output** | TradeIntent (JSON) |
+| **Phase 4 Input** | TradeIntent |
+| **Phase 4 Processing** | Capital checks, position sizing, risk limits |
+| **Phase 4 Output** | RiskAssessment (approved/rejected) + OrderRequest (if approved) |
+| **Phase 5 Input** | OrderRequest |
+| **Latency Target** | < 100ms (Phase 4 processing) |
+| **Failure Mode** | Default to NO TRADE (safe) |
+| **State Management** | Phase 4 tracks capital, positions, drawdown |
+
+---
+
+## 🎯 Phase 3 Implementation Ready
+
+**when done check the following:**
+1. ✅ Complete strategy specification (ATMS)
+2. ✅ Detailed entry/exit logic
+3. ✅ Risk parameters and thresholds
+4. ✅ Phase 4 interface contract (REST API)
+5. ✅ Phase 4 → Phase 5 interface preview
+6. ✅ Error handling patterns
+7. ✅ SLA and monitoring requirements
+
+
+---
+
+**Ready to build! 🚀**

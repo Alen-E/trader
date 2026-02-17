@@ -1,0 +1,414 @@
+# ==========================================
+# PRODUCTION-GRADE .GITIGNORE
+# AI Trading Platform
+# ==========================================
+# This .gitignore is designed to:
+# - Prevent secrets and credentials from being committed
+# - Exclude build artifacts and dependencies
+# - Ignore temporary and cache files
+# - Exclude database files and logs
+# - Prevent Docker-related files that shouldn't be versioned
+
+# ==========================================
+# ENVIRONMENT & SECRETS
+# ==========================================
+# Never commit actual environment files with secrets
+.env
+.env.local
+.env.*.local
+.env.production
+.env.staging
+.env.development
+
+# Secrets files
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.csr
+*.keystore
+credentials.json
+credentials.yaml
+service-account-key.json
+
+# ==========================================
+# PYTHON & DEPENDENCIES
+# ==========================================
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+.venv
+.venv/
+venv/
+env/
+.env/
+
+# pip cache
+pip-log.txt
+pip-delete-this-directory.txt
+.pip/
+
+# Poetry
+poetry.lock
+.Poetry
+
+# ==========================================
+# TESTING & COVERAGE
+# ==========================================
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.hypothesis/
+*.cover
+.xdist
+.nose*
+.rspec
+coverage/
+coverage.xml
+*.cover
+test-results/
+test_results/
+
+# ==========================================
+# IDE & EDITOR
+# ==========================================
+# VS Code
+.vscode/
+.vscode-test/
+.vscode-settings.json
+*.code-workspace
+launch.json
+settings.json
+
+# PyCharm
+.idea/
+*.iml
+*.iws
+*.ipr
+*.swp
+*~
+.DS_Store
+
+# Vim
+.vim/
+.swp
+.swo
+*~
+.netrwhist
+
+# Sublime
+*.sublime-project
+*.sublime-workspace
+
+# Emacs
+*~
+\#*\#
+.\#*
+auto-save-list/
+tramp
+.\#*
+
+# Generic
+*.bak
+*.tmp
+*.temp
+*.log
+*.orig
+
+# ==========================================
+# BUILD & COMPILATION
+# ==========================================
+build/
+out/
+dist/
+*.egg-info/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+
+# ==========================================
+# DOCKER
+# ==========================================
+# Docker build files
+docker-compose.override.yml
+Dockerfile.local
+docker.env
+docker-compose.local.yml
+
+# Docker layers cache
+.docker/
+
+# ==========================================
+# DATABASES & DATA
+# ==========================================
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# Database backups
+/data/
+*.sql
+*.sql.gz
+*.dump
+*.bak
+
+# Cache files
+*.cache
+.cache/
+.redis/
+redis/
+
+# ==========================================
+# OS FILES
+# ==========================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Icon?
+Icon
+Icon\r
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.cab
+*.lnk
+
+# Linux
+*~
+.swp
+.swo
+
+# ==========================================
+# LOG FILES & OUTPUT
+# ==========================================
+*.log
+logs/
+nohup.out
+.env.local
+compose.log
+integration_output.txt
+test_output.txt
+platform_test_output.txt
+
+# ==========================================
+# MONITORING & OBSERVABILITY
+# ==========================================
+prometheus/
+grafana/
+logs/
+metrics/
+traces/
+jaeger/
+*.metrics
+*.trace
+
+# ==========================================
+# CI/CD
+# ==========================================
+.github/workflows/local-*
+.gitlab-ci.local.yml
+.travis.local.yml
+.github/credentials/
+
+# ==========================================
+# TEMPORARY FILES
+# ==========================================
+tmp/
+temp/
+*.tmp
+*.temp
+*.bak
+*.backup
+~*/
+__tmp__/
+
+# ==========================================
+# PACKAGE MANAGER LOCKS (Environment-specific)
+# ==========================================
+# Only commit requirements.txt, not lock files
+Pipfile.lock
+poetry.lock
+.lock
+
+# ==========================================
+# NODE (if using for frontend/tooling)
+# ==========================================
+node_modules/
+npm-debug.log
+yarn-error.log
+.yarn/
+package-lock.json
+
+# ==========================================
+# GENERATED FILES
+# ==========================================
+# Protocol buffers
+*.pb.go
+*.pb.py
+
+# Generated documentation
+docs/_build/
+site/
+
+# Generated reports
+reports/
+*.html
+
+# ==========================================
+# CUSTOM PROJECT FILES
+# ==========================================
+# Platform test artifacts
+chaos_test_report.json
+platform_integration_report.json
+platform_verification_results.json
+test_results.json
+test_report.json
+
+# Generated demo files
+*.demo
+demo_output.txt
+
+# Platform diagnostic outputs
+platform_diagnostic.log
+platform_remediation.log
+
+# Temporary test data
+test_data/
+test_output/
+fixtures/
+
+# ==========================================
+# EXCLUDE PATTERNS
+# ==========================================
+# But always include these important files
+!.gitkeep
+!.env.example
+!.env.*.example
+!.gitignore
+!docker/.gitkeep
+!docs/.gitkeep
+!scripts/.gitkeep
+
+# ==========================================
+# SERVICE-SPECIFIC IGNORES
+# ==========================================
+# User Service
+services/user_service/user_service.db*
+
+# Wallet Service
+services/wallet_service/wallet_service.db*
+services/wallet_service/.env
+
+# Notification Service
+services/notification_service/notification_service.db*
+services/notification_service/.env
+
+# Accounting Service
+services/accounting_service/accounting_service.db*
+services/accounting_service/.env
+
+# Fee Service
+services/fee_service/fee_service.db*
+services/fee_service/.env
+
+# Audit Service
+services/audit_service/audit_service.db*
+services/audit_service/.env
+
+# Data Service
+services/data_service/data/
+services/data_service/.env
+
+# All services
+services/*/.env
+services/*/venv/
+services/*/.venv
+services/*/.pytest_cache/
+services/*/__pycache__/
+services/*/build/
+services/*/dist/
+services/*/*.egg-info/
+
+# ==========================================
+# INFRASTRUCTURE IGNORES
+# ==========================================
+infra/data/
+infra/pip_cache/
+infra/.docker/
+
+# ==========================================
+# AI ADVISORY IGNORES
+# ==========================================
+ai_advisory/__pycache__/
+ai_advisory/.pytest_cache/
+
+# AI TRAINING IGNORES
+ai_training/__pycache__/
+ai_training/.pytest_cache/
+ai_training/models/
+ai_training/datasets/
+
+# ==========================================
+# PHASE DOCUMENTATION
+# ==========================================
+# These are generated documentation, not essential code
+PHASE_*_completion_summary.md
+phase_*_temp/
+*_TODO.md
+*_TEMP.md
+
+# ==========================================
+# DEVELOPMENT SCRIPTS IGNORES
+# ==========================================
+scripts/local_*.py
+scripts/*.log
+scripts/temp_*
+test_*.py
+*_test.py
+conftest_local.py
+
+# ==========================================
+# END OF GITIGNORE
+# ==========================================

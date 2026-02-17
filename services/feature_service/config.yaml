@@ -1,0 +1,73 @@
+# ==================== FEATURE SERVICE CONFIGURATION ====================
+# Production-grade crypto feature engineering microservice
+# Version: 2.0
+
+# ==================== DATA SERVICE ====================
+data_service:
+  host: data_service
+  port: 8000
+  endpoint: /candles
+  timeout: 5
+
+# ==================== FEATURE ENGINEERING ====================
+feature_extraction:
+  # =============== TREND INDICATORS ===============
+  # EMA periods: fast (8), medium (21), slow (50), very-slow (200)
+  ema_periods: [8, 21, 50, 200]
+  
+  # =============== MOMENTUM INDICATORS ===============
+  rsi_period: 14              # RSI period
+  stoch_rsi_period: 14        # Stochastic RSI period
+  stoch_rsi_k_period: 3       # Stochastic RSI K smoothing
+  stoch_rsi_d_period: 3       # Stochastic RSI D smoothing
+  roc_period: 12              # Rate of Change period
+  
+  # MACD parameters
+  macd_fast: 12               # Fast EMA (typically 12)
+  macd_slow: 26               # Slow EMA (typically 26)
+  macd_signal: 9              # Signal line EMA (typically 9)
+  
+  # =============== VOLATILITY INDICATORS ===============
+  atr_period: 14              # Average True Range period
+  bollinger_period: 20        # Bollinger Bands period
+  bollinger_std: 2.0          # Bollinger Bands standard deviations
+  hist_vol_period: 30         # Historical volatility period (days)
+  
+  # =============== VOLUME INDICATORS ===============
+  volume_ma_period: 20        # Volume moving average period
+  obv_ma_period: 20           # OBV moving average period
+  
+  # =============== PRICE ACTION ===============
+  support_resistance_period: 20  # Rolling support/resistance window
+  
+  # =============== DATA VALIDATION ==============
+  min_rows: 100               # Minimum candles for reliable indicators
+  max_single_candle_move: 0.5 # Extreme move threshold (50%)
+  timestamp_gap_multiplier: 3.0  # Alert on gaps > 3× median interval
+  
+  # =============== VERSIONING ===============
+  feature_version: "2.0"      # Feature schema version
+
+# ==================== LOGGING ====================
+logging:
+  level: INFO                 # Log level: DEBUG, INFO, WARNING, ERROR
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+# ==================== API ====================
+api:
+  host: 0.0.0.0
+  port: 8000
+  workers: 1
+  reload: false
+
+# ==================== PERFORMANCE ====================
+performance:
+  # Cache intermediate calculations (future enhancement)
+  enable_caching: false
+  cache_ttl_seconds: 300
+  
+  # Multi-symbol support (future enhancement)
+  max_symbols: 1
+  
+  # Multi-timeframe support (future enhancement)
+  timeframes: ["1m"]

@@ -1,0 +1,494 @@
+version: '3.9'
+
+# Production-grade Docker Compose configuration for AI Trading Platform
+# This setup ensures:
+# - Service dependencies are properly managed
+# - All services are networked securely
+# - Data persistence across restarts
+# - Deterministic startup and shutdown
+# - Comprehensive health checks
+# - Environment isolation
+
+services:
+  # ============================================
+  # CORE DATA & FEATURE SERVICES
+  # ============================================
+  
+  data_service:
+    build:
+      context: ./services/data_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: data-service
+    ports:
+      - "8000:8000"
+    environment:
+      - SERVICE_NAME=data_service
+      - SERVICE_PORT=8000
+      - LOG_LEVEL=${DATA_SERVICE_LOG_LEVEL:-INFO}
+      - DATABASE_URL=${DATA_SERVICE_DATABASE_URL:-sqlite:///./data_service.db}
+    volumes:
+      - data_service_data:/app/data
+      - ./services/data_service/app:/app/app:ro
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    depends_on:
+      - health_service
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  strategy_service:
+    build:
+      context: ./services/strategy_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: strategy-service
+    ports:
+      - "8001:8001"
+    environment:
+      - SERVICE_NAME=strategy_service
+      - SERVICE_PORT=8001
+      - LOG_LEVEL=${STRATEGY_SERVICE_LOG_LEVEL:-INFO}
+      - DATA_SERVICE_URL=http://data-service:8000
+      - FEATURE_SERVICE_URL=http://feature-service:8500
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    depends_on:
+      data_service:
+        condition: service_healthy
+      feature_service:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  execution_service:
+    build:
+      context: ./services/execution_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: execution-service
+    ports:
+      - "8002:8002"
+    environment:
+      - SERVICE_NAME=execution_service
+      - SERVICE_PORT=8002
+      - LOG_LEVEL=${EXECUTION_SERVICE_LOG_LEVEL:-INFO}
+      - STRATEGY_SERVICE_URL=http://strategy-service:8001
+      - RISK_SERVICE_URL=http://risk-service:8011
+      - ACCOUNTING_SERVICE_URL=http://accounting-service:8009
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    depends_on:
+      strategy_service:
+        condition: service_healthy
+      risk_service:
+        condition: service_healthy
+      accounting_service:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  feature_service:
+    build:
+      context: ./services/feature_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: feature-service
+    ports:
+      - "8500:8500"
+    environment:
+      - SERVICE_NAME=feature_service
+      - SERVICE_PORT=8500
+      - LOG_LEVEL=${FEATURE_SERVICE_LOG_LEVEL:-INFO}
+      - DATA_SERVICE_URL=http://data-service:8000
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8500/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    depends_on:
+      data_service:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ============================================
+  # USER & FINANCIAL SERVICES
+  # ============================================
+  
+  user_service:
+    build:
+      context: ./services/user_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: user-service
+    ports:
+      - "8007:8007"
+    environment:
+      - SERVICE_NAME=user_service
+      - SERVICE_PORT=8007
+      - LOG_LEVEL=${USER_SERVICE_LOG_LEVEL:-INFO}
+      - DATABASE_URL=${USER_SERVICE_DATABASE_URL:-sqlite:///./user_service.db}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-change-me-in-production}
+    volumes:
+      - user_service_data:/app/data
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8007/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  wallet_service:
+    build:
+      context: ./services/wallet_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: wallet-service
+    ports:
+      - "8008:8008"
+    environment:
+      - SERVICE_NAME=wallet_service
+      - SERVICE_PORT=8008
+      - LOG_LEVEL=${WALLET_SERVICE_LOG_LEVEL:-INFO}
+      - DATABASE_URL=${WALLET_SERVICE_DATABASE_URL:-sqlite:///./wallet_service.db}
+      - USER_SERVICE_URL=http://user-service:8007
+    volumes:
+      - wallet_service_data:/app/data
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8008/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    depends_on:
+      user_service:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  accounting_service:
+    build:
+      context: ./services/accounting_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: accounting-service
+    ports:
+      - "8009:8009"
+    environment:
+      - SERVICE_NAME=accounting_service
+      - SERVICE_PORT=8009
+      - LOG_LEVEL=${ACCOUNTING_SERVICE_LOG_LEVEL:-INFO}
+      - DATABASE_URL=${ACCOUNTING_SERVICE_DATABASE_URL:-sqlite:///./accounting_service.db}
+      - WALLET_SERVICE_URL=http://wallet-service:8008
+    volumes:
+      - accounting_service_data:/app/data
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8009/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    depends_on:
+      wallet_service:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  fee_service:
+    build:
+      context: ./services/fee_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: fee-service
+    ports:
+      - "8010:8010"
+    environment:
+      - SERVICE_NAME=fee_service
+      - SERVICE_PORT=8010
+      - LOG_LEVEL=${FEE_SERVICE_LOG_LEVEL:-INFO}
+      - DATABASE_URL=${FEE_SERVICE_DATABASE_URL:-sqlite:///./fee_service.db}
+      - ACCOUNTING_SERVICE_URL=http://accounting-service:8009
+    volumes:
+      - fee_service_data:/app/data
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8010/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    depends_on:
+      accounting_service:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ============================================
+  # RISK & GOVERNANCE SERVICES
+  # ============================================
+  
+  risk_service:
+    build:
+      context: ./services/risk_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: risk-service
+    ports:
+      - "8011:8011"
+    environment:
+      - SERVICE_NAME=risk_service
+      - SERVICE_PORT=8011
+      - LOG_LEVEL=${RISK_SERVICE_LOG_LEVEL:-INFO}
+      - WALLET_SERVICE_URL=http://wallet-service:8008
+      - EXECUTION_SERVICE_URL=http://execution-service:8002
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8011/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    depends_on:
+      wallet_service:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ============================================
+  # NOTIFICATION & OBSERVABILITY SERVICES
+  # ============================================
+  
+  notification_service:
+    build:
+      context: ./services/notification_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: notification-service
+    ports:
+      - "8300:8300"
+    environment:
+      - SERVICE_NAME=notification_service
+      - SERVICE_PORT=8300
+      - LOG_LEVEL=${NOTIFICATION_SERVICE_LOG_LEVEL:-INFO}
+      - DATABASE_URL=${NOTIFICATION_SERVICE_DATABASE_URL:-sqlite:///./notification_service.db}
+    volumes:
+      - notification_service_data:/app/data
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8300/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  health_service:
+    build:
+      context: ./services/health_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: health-service
+    ports:
+      - "8400:8400"
+    environment:
+      - SERVICE_NAME=health_service
+      - SERVICE_PORT=8400
+      - LOG_LEVEL=${HEALTH_SERVICE_LOG_LEVEL:-INFO}
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8400/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  audit_service:
+    build:
+      context: ./services/audit_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: audit-service
+    ports:
+      - "8600:8600"
+    environment:
+      - SERVICE_NAME=audit_service
+      - SERVICE_PORT=8600
+      - LOG_LEVEL=${AUDIT_SERVICE_LOG_LEVEL:-INFO}
+      - DATABASE_URL=${AUDIT_SERVICE_DATABASE_URL:-sqlite:///./audit_service.db}
+    volumes:
+      - audit_service_data:/app/data
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8600/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backtest_service:
+    build:
+      context: ./services/backtest_service
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: '3.11'
+    container_name: backtest-service
+    ports:
+      - "8700:8700"
+    environment:
+      - SERVICE_NAME=backtest_service
+      - SERVICE_PORT=8700
+      - LOG_LEVEL=${BACKTEST_SERVICE_LOG_LEVEL:-INFO}
+      - DATA_SERVICE_URL=http://data-service:8000
+      - STRATEGY_SERVICE_URL=http://strategy-service:8001
+    volumes:
+      - backtest_service_data:/app/data
+    networks:
+      - trading_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8700/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    depends_on:
+      data_service:
+        condition: service_healthy
+      strategy_service:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================
+# NETWORKS
+# ============================================
+networks:
+  trading_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+# ============================================
+# VOLUMES (For data persistence)
+# ============================================
+volumes:
+  data_service_data:
+    driver: local
+  user_service_data:
+    driver: local
+  wallet_service_data:
+    driver: local
+  accounting_service_data:
+    driver: local
+  fee_service_data:
+    driver: local
+  notification_service_data:
+    driver: local
+  audit_service_data:
+    driver: local
+  backtest_service_data:
+    driver: local

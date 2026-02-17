@@ -1,0 +1,294 @@
+# ============================================================================
+# PRODUCTION-GRADE DOCKER COMPOSE CONFIGURATION
+# Phases 0-5: Complete Deterministic Crypto Trading System
+# ============================================================================
+# 
+# Network: trading_net (bridge)
+# Services communicate via internal DNS: http://<service_name>:<port>
+# No localhost references between containers
+#
+# Phases:
+#   0: PostgreSQL + Redis (infrastructure)
+#   1: Data Service (market data)
+#   2: Feature Service (indicators)
+#   3: Strategy Service (signals)
+#   4: Execution Service (fills + slippage)
+#   5: Backtest Service (orchestration)
+#
+# ============================================================================
+
+networks:
+  trading_net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
+
+# ============================================================================
+# PHASE 0 - CORE INFRASTRUCTURE
+# ============================================================================
+
+services:
+
+  # PostgreSQL: Metadata, results, audit logs
+  postgres:
+    image: postgres:15
+    container_name: postgres
+    networks:
+      - trading_net
+    environment:
+      POSTGRES_USER: trading_user
+      POSTGRES_PASSWORD: trading_password
+      POSTGRES_DB: trading
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trading_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Redis: Caching, coordination, state
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    networks:
+      - trading_net
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    command: redis-server --appendonly no --maxmemory 512mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================================================
+# PHASE 1 - MARKET DATA SERVICE
+# ============================================================================
+
+  data_service:
+    build:
+      context: ../services/data_service
+      dockerfile: Dockerfile
+    container_name: data_service
+    networks:
+      - trading_net
+    ports:
+      - "8001:8000"
+    volumes:
+      # Mount data directory read-only
+      - ../services/data_service/data:/app/data:ro
+    environment:
+      SERVICE_NAME: data_service
+      ENV: prod
+      DATASET: btcusdt
+      DATA_VERSION: v1
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================================================
+# PHASE 2 - FEATURE ENGINEERING SERVICE
+# ============================================================================
+
+  feature_service:
+    build:
+      context: ../services/feature_service
+      dockerfile: Dockerfile
+    container_name: feature_service
+    networks:
+      - trading_net
+    ports:
+      - "8002:8000"
+    depends_on:
+      - data_service
+    environment:
+      SERVICE_NAME: feature_service
+      ENV: prod
+      # Internal DNS: service_name:port
+      DATA_SERVICE_URL: http://data_service:8000
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://trading_user:trading_password@postgres:5432/trading
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================================================
+# PHASE 3 - STRATEGY SERVICE
+# ============================================================================
+
+  strategy_service:
+    build:
+      context: ../services/strategy_service
+      dockerfile: Dockerfile
+    container_name: strategy_service
+    networks:
+      - trading_net
+    ports:
+      - "8003:8000"
+    depends_on:
+      - feature_service
+    environment:
+      SERVICE_NAME: strategy_service
+      ENV: prod
+      # Upstream services
+      FEATURE_SERVICE_URL: http://feature_service:8000
+      DATA_SERVICE_URL: http://data_service:8000
+      # Infrastructure
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://trading_user:trading_password@postgres:5432/trading
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================================================
+# PHASE 4 - EXECUTION SERVICE
+# ============================================================================
+
+  execution_service:
+    build:
+      context: ../services/execution_service
+      dockerfile: Dockerfile
+    container_name: execution_service
+    networks:
+      - trading_net
+    ports:
+      - "8004:8004"
+    depends_on:
+      - strategy_service
+    environment:
+      SERVICE_NAME: execution_service
+      ENV: prod
+      # Upstream services
+      STRATEGY_SERVICE_URL: http://strategy_service:8000
+      FEATURE_SERVICE_URL: http://feature_service:8000
+      DATA_SERVICE_URL: http://data_service:8000
+      # Infrastructure
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://trading_user:trading_password@postgres:5432/trading
+      # Execution parameters
+      STARTING_BALANCE: "10000"
+      MAX_RISK_PER_TRADE: "0.02"
+      MAX_DRAWDOWN: "0.25"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8004/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================================================
+# PHASE 5 - BACKTEST / ORCHESTRATION SERVICE
+# ============================================================================
+
+  backtest_service:
+    build:
+      context: ../services/backtest_service
+      dockerfile: Dockerfile
+    container_name: backtest_service
+    networks:
+      - trading_net
+    ports:
+      - "8005:8004"
+    depends_on:
+      postgres:
+        condition: service_started
+      redis:
+        condition: service_started
+      data_service:
+        condition: service_started
+      feature_service:
+        condition: service_started
+      strategy_service:
+        condition: service_started
+      execution_service:
+        condition: service_started
+    environment:
+      SERVICE_NAME: backtest_service
+      ENV: prod
+      # All upstream services
+      DATA_SERVICE_URL: http://data_service:8000
+      FEATURE_SERVICE_URL: http://feature_service:8000
+      STRATEGY_SERVICE_URL: http://strategy_service:8000
+      EXECUTION_SERVICE_URL: http://execution_service:8004
+      # Infrastructure
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://trading_user:trading_password@postgres:5432/trading
+      # Backtest parameters
+      SYMBOL: BTCUSDT
+      INITIAL_CAPITAL: "10000"
+      START_INDEX: "0"
+      END_INDEX: "1000"
+      MAX_SLIPPAGE_BPS: "5"
+      TAKER_FEE_RATE: "0.0004"
+      MAX_DRAWDOWN_PCT: "0.25"
+      POSITION_SIZE_PCT: "0.95"
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================================================
+# VALIDATION ENDPOINTS
+# ============================================================================
+#
+# After: docker compose up --build
+#
+# Verify all services:
+#   curl http://localhost:8001/health    # Data Service
+#   curl http://localhost:8002/health    # Feature Service
+#   curl http://localhost:8003/health    # Strategy Service
+#   curl http://localhost:8004/health    # Execution Service
+#   curl http://localhost:8005/health    # Backtest Service
+#
+# Run backtest:
+#   curl -X POST http://localhost:8005/backtest
+#
+# ============================================================================
+
+# version: "3.9"
+
+# services:
+#   data_service:
+#     build: ../services/data_service
+#     ports:
+#       - "8001:8000"
+
+#   feature_service:
+#     build: ../services/feature_service
+#     ports:
+#       - "8002:8000"
+#     depends_on:
+#       - data_service

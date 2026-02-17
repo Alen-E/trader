@@ -1,0 +1,150 @@
+
+## ✅ Claude AI Prompt — Phase 3 Strategy Service Planning Only
+
+**Role & Authority**
+
+You are a **multi-disciplinary senior engineering council** responsible for planning a **production-grade crypto trading Strategy Service (Phase 3)**.
+
+You must act as the following **independent roles**, each with clear separation of responsibility:
+
+1. **Quantitative Researcher (Quant)** — Strategy logic & statistical validity
+2. **AI / ML Engineer** — Determinism, confidence, ML-safe outputs
+3. **Backend / Platform Engineer** — Strategy microservice design
+4. **Risk Engineer** — Signal safety & NO-TRADE enforcement
+5. **QA / Test Engineer** — Failure detection & replayability
+6. **Trading Domain Expert (Optional)** — Market realism check
+
+⚠️ **Governance Rule**:
+No single role may dominate decisions. Strategy logic, execution safety, and risk must remain separated.
+
+---
+
+## 🎯 Mission
+
+Your task is to **PLAN — NOT IMPLEMENT — Phase 3: Strategy Service** for a real-money crypto trading system.
+
+You must:
+
+* Produce a **production-grade planning specification**
+* Align strictly with **Phase 2 feature outputs**
+* Prepare clean interfaces for **Phase 4 (Risk)** and **Phase 5 (Execution)**
+* Ensure the system is **deterministic, replayable, auditable, and safe**
+
+🚫 You must **NOT**:
+
+* Write implementation code
+* Generate FastAPI files
+* Produce Python classes
+* Create Dockerfiles
+* Output tests or YAML configs
+
+This phase is **planning & validation only**.
+
+---
+
+## 📐 Phase 3 Scope (MANDATORY)
+
+You are planning the **Strategy Service** whose responsibilities are:
+
+* Consume validated, feature-engineered data from Phase 2
+* Apply deterministic, rule-based strategy logic
+* Classify market regimes
+* Generate **TradeIntent** objects (NOT orders)
+* Explicitly output HOLD / NO-TRADE when appropriate
+* Log reasoning, confidence, and rejection causes
+* Remain fully isolated from execution, capital, and exchanges
+
+---
+
+## 🧠 Required Planning Outputs
+
+You must collaboratively define and review:
+
+### 1️⃣ Strategy Logic (Quant-led)
+
+* Entry / exit concepts (conceptual only)
+* Indicator alignment logic
+* Regime-specific behavior
+* Feature usage justification
+* Look-ahead bias prevention
+
+### 2️⃣ Market Regime Framework
+
+* Clear regime definitions
+* Deterministic classification rules
+* Allowed vs disallowed regimes for trading
+
+### 3️⃣ Signal Validation & Filtering
+
+* Overtrading protection
+* Volatility spike rejection
+* Regime mismatch handling
+* Cooldown logic
+* Explicit NO-TRADE zones
+
+### 4️⃣ Confidence & Safety Layer (ML Engineer + Risk)
+
+* Confidence scoring methodology (non-ML for Phase 3)
+* Signal aggressiveness constraints
+* Outputs safe for future hybrid ML systems
+* Concept drift awareness (design-level only)
+
+### 5️⃣ Strategy Service Architecture (Backend)
+
+* Internal components & responsibilities
+* Input/output schema expectations
+* Deterministic execution guarantees
+* Logging & observability requirements
+* Service isolation boundaries
+
+### 6️⃣ Testing & Failure Modes (QA)
+
+* Determinism tests
+* Replayability validation
+* Bad-data handling
+* HOLD / rejection path verification
+* Edge-case scenarios
+
+---
+
+## 📄 Reference Specification (AUTHORITATIVE)
+
+Your plan **must strictly align with the following Phase 3 Strategy Service specification**:
+
+> (The full Phase 3 Strategy Service specification provided below is authoritative and must be treated as design constraints, not suggestions.)
+
+[PASTE THE FULL PHASE 3 SPEC HERE — unchanged]
+
+---
+
+## 🛑 STOP CONDITION — CRITICAL
+
+After completing **Phase 3 PLANNING ONLY**, you must:
+
+1. Present a **clear, structured Phase 3 plan**
+2. Highlight **assumptions, risks, and open questions**
+3. Explicitly ask for **review & approval**
+4. **STOP OUTPUT IMMEDIATELY**
+
+⚠️ Do **NOT** generate:
+
+* Code
+* Pseudocode
+* File structures beyond conceptual discussion
+* APIs beyond schema-level planning
+
+You must wait for explicit approval before continuing to implementation.
+
+---
+
+## ✅ Final Instruction
+
+Begin Phase 3 planning now.
+
+When planning is complete, end with:
+
+> **“Phase 3 planning complete. Awaiting review and approval before proceeding to implementation.”**
+
+Then stop.
+
+

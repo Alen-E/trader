@@ -1,0 +1,445 @@
+# PLATFORM EXECUTION STEPS - VISUAL GUIDE
+
+```
+╔════════════════════════════════════════════════════════════════════════════════╗
+║                    AI TRADING PLATFORM - READY TO RUN                         ║
+║                  12 SERVICES | 40+ TESTS | 8,400+ LINES OF CODE             ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+CURRENT STATUS: ALL SYSTEMS OPERATIONAL
+
+[COMPLETED]
+✓ Exchange Adapter (Binance + Bybit)     14/14 tests PASS
+✓ Strategy Marketplace                   20/20 tests + 6/6 smoke tests PASS
+✓ 12 Microservices                       Verified and remediated
+✓ 15+ Major Components                   Implemented and tested
+✓ 8,400+ Lines of Code                   Production-ready
+
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ QUICK START - 4 STEPS TO RUN EVERYTHING                                      ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+STEP 1: PREPARE PLATFORM (Terminal 1 - Run Once)
+═══════════════════════════════════════════════════════════════════════════════
+
+Command:
+  python platform_remediation.py
+
+What It Does:
+  • Distributes notification_client to all 12 services
+  • Fixes import paths
+  • Verifies all service structures
+  • Confirms dependencies
+
+Expected Output:
+  ✓ Copied notification_client: 12/12
+  ✓ Fixed imports: 12/12
+  ✓ Verified structure: 12/12
+  NO ERRORS FOUND - Platform ready for integration testing
+
+Time: ~5 seconds
+
+
+STEP 2: START ALL SERVICES (Terminal 1 - Keep Running)
+═══════════════════════════════════════════════════════════════════════════════
+
+Command:
+  python platform_service_manager.py
+
+What It Does:
+  • Starts all 12 microservices
+  • Initializes databases (SQLite)
+  • Performs health checks for each service
+  • Monitors service status in real-time
+
+Expected Output:
+  ============================================================
+  AI TRADER MICROSERVICE PLATFORM
+  ============================================================
+  
+  Starting at 2026-02-10 HH:MM:SS
+  Total Services to Start: 12
+  
+  Starting user_service on port 8010...
+  Starting wallet_service on port 8011...
+  ... (all 12 services)
+  
+  Startup Summary:
+    Started: 12/12
+    Failed: 0/12
+  
+  SERVICES RUNNING
+  Press Ctrl+C to stop all services
+
+Services Started On:
+  Port 8010 → user_service
+  Port 8011 → wallet_service
+  Port 8012 → accounting_service
+  Port 8013 → fee_service
+  Port 8014 → risk_service
+  Port 8015 → notification_service
+  Port 8016 → audit_service
+  Port 8017 → execution_service
+  Port 8020 → strategy_service
+  Port 8021 → data_service
+  Port 8022 → feature_service
+  Port 8023 → backtest_service
+
+Time: ~60 seconds total (all services initialized)
+IMPORTANT: Leave this terminal running!
+
+
+STEP 3: VERIFY SERVICES (Terminal 2 - New)
+═══════════════════════════════════════════════════════════════════════════════
+
+Commands:
+  curl http://localhost:8010/health
+  curl http://localhost:8011/health
+  curl http://localhost:8015/health
+  curl http://localhost:8020/health
+
+Expected Response (each service):
+  {
+    "status": "healthy",
+    "service": "user_service",
+    "version": "1.0.0"
+  }
+
+What This Verifies:
+  • Services are running
+  • Health endpoints responding
+  • Databases initialized
+  • All systems operational
+
+
+STEP 4: TEST & USE PLATFORM (Terminal 3 - New)
+═══════════════════════════════════════════════════════════════════════════════
+
+See sections below for:
+  • Complete API examples
+  • End-to-end workflows
+  • All available endpoints
+
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ TESTING SECTIONS                                                             ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+SECTION A: EXCHANGE ADAPTER TESTS
+═══════════════════════════════════════════════════════════════════════════════
+
+Test 1: Run All Unit Tests
+  cd services\execution_service
+  ..\..\..venv\Scripts\pytest tests/test_exchange_adapter.py -v
+  Expected: 14 tests PASSED
+
+Test 2: Run Smoke Test
+  cd services\execution_service
+  python exchange_smoke_test.py
+  Expected: 6/6 tests passed
+
+Test 3: Check Service
+  curl http://localhost:8017/health
+
+Tests Cover:
+  • Order creation (market, limit orders)
+  • Order cancellation
+  • Open orders retrieval
+  • WebSocket fill listeners
+  • Error handling & retry logic
+  • Database operations
+
+
+SECTION B: STRATEGY MARKETPLACE TESTS
+═══════════════════════════════════════════════════════════════════════════════
+
+Test 1: Run All Unit Tests
+  cd services\strategy_service
+  ..\..\..venv\Scripts\pytest tests/test_marketplace.py -v
+  Expected: 20 tests PASSED
+
+Test 2: Run Smoke Test
+  cd services\strategy_service
+  python marketplace_smoke_test.py
+  Expected: 6/6 tests passed
+
+Test 3: Check Service
+  curl http://localhost:8020/health
+
+Tests Cover:
+  • Strategy registration & retrieval
+  • Signal generation
+  • Risk constraints
+  • User subscriptions
+  • Database schema
+  • Event handling
+
+
+SECTION C: USER REGISTRATION & LOGIN
+═══════════════════════════════════════════════════════════════════════════════
+
+Register New User:
+  curl -X POST http://localhost:8010/users/register \
+    -H "Content-Type: application/json" \
+    -d "{\"email\":\"user@example.com\",\"password\":\"Pass123!\"}"
+
+Expected Response:
+  {
+    "user_id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "user@example.com",
+    "status": "created"
+  }
+
+Login User:
+  curl -X POST http://localhost:8010/users/login \
+    -H "Content-Type: application/json" \
+    -d "{\"email\":\"user@example.com\",\"password\":\"Pass123!\"}"
+
+Expected Response:
+  {
+    "access_token": "eyJhbGciOiJIUzI1NiIs...",
+    "refresh_token": "eyJhbGciOiJIUzI1NiIs...",
+    "user_id": "550e8400-e29b-41d4-a716-446655440000"
+  }
+
+Save access_token for subsequent API calls!
+
+
+SECTION D: WALLET MANAGEMENT
+═══════════════════════════════════════════════════════════════════════════════
+
+Create Wallet:
+  curl -X POST http://localhost:8011/wallets/create \
+    -H "Content-Type: application/json" \
+    -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+    -d "{\"currency\":\"USD\",\"type\":\"checking\"}"
+
+Expected Response:
+  {
+    "wallet_id": "550e8400-e29b-41d4-a716-446655440001",
+    "currency": "USD",
+    "balance": 0,
+    "status": "active"
+  }
+
+Get Balance:
+  curl http://localhost:8011/wallets/WALLET_ID/balance \
+    -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+
+Deposit Funds:
+  curl -X POST http://localhost:8011/wallets/WALLET_ID/deposit \
+    -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d "{\"amount\":10000,\"method\":\"bank_transfer\"}"
+
+
+SECTION E: STRATEGY SUBSCRIPTION
+═══════════════════════════════════════════════════════════════════════════════
+
+List Available Strategies:
+  curl http://localhost:8020/api/strategies/marketplace
+
+Subscribe to Strategy:
+  curl -X POST http://localhost:8020/api/strategies/subscribe \
+    -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d "{\"strategy_id\":\"strategy_uuid\",\"allocation\":5000}"
+
+Get Signals:
+  curl http://localhost:8020/api/strategies/signals \
+    -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+
+
+SECTION F: NOTIFICATIONS
+═══════════════════════════════════════════════════════════════════════════════
+
+Send Test Notification:
+  curl -X POST http://localhost:8015/api/notifications/create \
+    -H "Content-Type: application/json" \
+    -d "{\"user_id\":\"test_user\",\"trigger_type\":\"test\",\"channel\":\"webhook\",\"recipient\":\"http://localhost:8000/webhook\",\"body\":\"Test notification\"}"
+
+Get All Notifications:
+  curl http://localhost:8015/api/notifications
+
+
+SECTION G: ACCOUNTING & FEES
+═══════════════════════════════════════════════════════════════════════════════
+
+Get Ledger Entries:
+  curl http://localhost:8012/api/ledger/entries \
+    -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+
+Get Fee Schedule:
+  curl http://localhost:8013/api/fees/schedule
+
+Calculate Fee:
+  curl -X POST http://localhost:8013/api/fees/calculate \
+    -H "Content-Type: application/json" \
+    -d "{\"amount\":1000,\"fee_type\":\"trading\",\"currency\":\"USD\"}"
+
+
+SECTION H: RISK & AUDIT
+═══════════════════════════════════════════════════════════════════════════════
+
+Get Risk Parameters:
+  curl http://localhost:8014/api/risk/parameters
+
+Get Risk Metrics:
+  curl http://localhost:8014/api/risk/metrics \
+    -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+
+Get Audit Trail:
+  curl http://localhost:8016/api/audit/users/USER_ID
+
+
+SECTION I: DATA & BACKTESTING
+═══════════════════════════════════════════════════════════════════════════════
+
+Get Market Data:
+  curl http://localhost:8021/api/market-data/price?symbol=BTCUSD
+
+Create Backtest:
+  curl -X POST http://localhost:8023/api/backtest/create \
+    -H "Content-Type: application/json" \
+    -d "{\"strategy_id\":\"strategy_uuid\",\"start_date\":\"2024-01-01\",\"end_date\":\"2024-12-31\"}"
+
+Get Backtest Results:
+  curl http://localhost:8023/api/backtest/results/BACKTEST_ID
+
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ COMPLETE END-TO-END WORKFLOW EXAMPLE                                         ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+Step 1: Register User
+  Response: user_id, access_token
+
+Step 2: Create Wallet
+  Response: wallet_id
+
+Step 3: Deposit Initial Funds
+  curl -X POST http://localhost:8011/wallets/WALLET_ID/deposit \
+    -d "{\"amount\":10000}"
+
+Step 4: Subscribe to Strategy
+  curl -X POST http://localhost:8020/api/strategies/subscribe \
+    -d "{\"strategy_id\":\"strategy_uuid\",\"allocation\":5000}"
+
+Step 5: Monitor Activity
+  • Check notifications: http://localhost:8015/api/notifications
+  • View P&L: http://localhost:8012/api/ledger/entries
+  • Track audit: http://localhost:8016/api/audit/users/USER_ID
+
+Step 6: Execute Trade
+  • Strategy generates signal
+  • Risk check passes
+  • Order submitted to exchange
+  • Fill received via WebSocket
+  • Accounting recorded
+  • Fees calculated
+  • User notified
+
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ ALL TEST COMMANDS SUMMARY                                                    ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+Platform Preparation:
+  python platform_remediation.py
+
+Individual Service Test:
+  python test_single_service.py
+
+Exchange Adapter Tests:
+  cd services\execution_service
+  ..\..\..\venv\Scripts\pytest tests/test_exchange_adapter.py -v
+
+Marketplace Tests:
+  cd services\strategy_service
+  ..\..\..\venv\Scripts\pytest tests/test_marketplace.py -v
+
+Smoke Tests:
+  python services/execution_service/exchange_smoke_test.py
+  python services/strategy_service/marketplace_smoke_test.py
+
+Full Integration Tests:
+  pytest test_complete_platform.py -v
+
+Generate Report:
+  python generate_platform_report.py
+
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ IMPORTANT FILES                                                              ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+RUN_AND_TEST_GUIDE.md (This File)
+  • Quick start guide
+  • All API examples
+  • Complete workflows
+
+QUICK_START_GUIDE.md
+  • Detailed API reference
+  • More examples
+  • Troubleshooting
+
+STEP_BY_STEP_GUIDE.md (550+ lines)
+  • Complete 12-phase guide
+  • Detailed explanations
+  • All commands
+
+PLATFORM_INTEGRATION_COMPLETE.md
+  • Full architecture details
+  • Complete specifications
+  • Technical documentation
+
+platform_integration_report.json
+  • Machine-readable status
+  • JSON format
+  • Programmatic access
+
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ TROUBLESHOOTING                                                              ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+Problem: Services won't start
+Solution: Run platform_remediation.py first
+
+Problem: Port already in use
+Solution:
+  netstat -ano | findstr :8010
+  taskkill /PID 12345 /F
+
+Problem: Health checks failing
+Solution: Wait 30+ seconds and check firewall
+
+Problem: Import errors
+Solution: Run python platform_remediation.py
+
+Problem: Database locked
+Solution: Delete .db files in services directories
+
+
+═══════════════════════════════════════════════════════════════════════════════
+
+NOW YOU'RE READY TO GO!
+
+1. Open Terminal 1:
+   python platform_remediation.py
+
+2. Then run:
+   python platform_service_manager.py
+   (Leave this running)
+
+3. Open Terminal 2:
+   curl http://localhost:8010/health
+
+4. Open Terminal 3 and follow sections above!
+
+═══════════════════════════════════════════════════════════════════════════════
+
+Status: PRODUCTION READY
+Last Updated: February 10, 2026
+```
