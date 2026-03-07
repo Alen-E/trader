@@ -1,0 +1,359 @@
+---
+# API Gateway Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: trading
+  labels:
+    app: api-gateway
+spec:
+  type: ClusterIP
+  selector:
+    app: api-gateway
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8000
+    protocol: TCP
+  - name: metrics
+    port: 9000
+    targetPort: 9000
+    protocol: TCP
+
+---
+# Wallet Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: wallet-service
+  namespace: trading
+  labels:
+    app: wallet-service
+spec:
+  type: ClusterIP
+  selector:
+    app: wallet-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8008
+    protocol: TCP
+  - name: metrics
+    port: 9001
+    targetPort: 9001
+    protocol: TCP
+
+---
+# Execution Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: execution-service
+  namespace: trading
+  labels:
+    app: execution-service
+spec:
+  type: ClusterIP
+  selector:
+    app: execution-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8005
+    protocol: TCP
+  - name: metrics
+    port: 9002
+    targetPort: 9002
+    protocol: TCP
+
+---
+# Risk Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: risk-service
+  namespace: trading
+  labels:
+    app: risk-service
+spec:
+  type: ClusterIP
+  selector:
+    app: risk-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8006
+    protocol: TCP
+  - name: metrics
+    port: 9003
+    targetPort: 9003
+    protocol: TCP
+
+---
+# Strategy Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: strategy-service
+  namespace: trading
+  labels:
+    app: strategy-service
+spec:
+  type: ClusterIP
+  selector:
+    app: strategy-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8004
+    protocol: TCP
+  - name: metrics
+    port: 9004
+    targetPort: 9004
+    protocol: TCP
+
+---
+# Data Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: data-service
+  namespace: trading
+  labels:
+    app: data-service
+spec:
+  type: ClusterIP
+  selector:
+    app: data-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8003
+    protocol: TCP
+  - name: metrics
+    port: 9005
+    targetPort: 9005
+    protocol: TCP
+
+---
+# Feature Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: feature-service
+  namespace: trading
+  labels:
+    app: feature-service
+spec:
+  type: ClusterIP
+  selector:
+    app: feature-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8009
+    protocol: TCP
+  - name: metrics
+    port: 9006
+    targetPort: 9006
+    protocol: TCP
+
+---
+# Notification Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: trading
+  labels:
+    app: notification-service
+spec:
+  type: ClusterIP
+  selector:
+    app: notification-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8010
+    protocol: TCP
+  - name: metrics
+    port: 9007
+    targetPort: 9007
+    protocol: TCP
+
+---
+# Audit Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: audit-service
+  namespace: trading
+  labels:
+    app: audit-service
+spec:
+  type: ClusterIP
+  selector:
+    app: audit-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8011
+    protocol: TCP
+  - name: metrics
+    port: 9008
+    targetPort: 9008
+    protocol: TCP
+
+---
+# User Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: trading
+  labels:
+    app: user-service
+spec:
+  type: ClusterIP
+  selector:
+    app: user-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8001
+    protocol: TCP
+  - name: metrics
+    port: 9009
+    targetPort: 9009
+    protocol: TCP
+
+---
+# Auth Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: trading
+  labels:
+    app: auth-service
+spec:
+  type: ClusterIP
+  selector:
+    app: auth-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8002
+    protocol: TCP
+  - name: metrics
+    port: 9010
+    targetPort: 9010
+    protocol: TCP
+
+---
+# Fee Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: fee-service
+  namespace: trading
+  labels:
+    app: fee-service
+spec:
+  type: ClusterIP
+  selector:
+    app: fee-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8007
+    protocol: TCP
+  - name: metrics
+    port: 9011
+    targetPort: 9011
+    protocol: TCP
+
+---
+# Governance Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: governance-service
+  namespace: trading
+  labels:
+    app: governance-service
+spec:
+  type: ClusterIP
+  selector:
+    app: governance-service
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8012
+    protocol: TCP
+  - name: metrics
+    port: 9012
+    targetPort: 9012
+    protocol: TCP
+
+---
+# PostgreSQL Service (Headless for StatefulSet)
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: trading
+  labels:
+    app: postgres
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+  - name: postgresql
+    port: 5432
+    targetPort: 5432
+    protocol: TCP
+
+---
+# Redis Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: trading
+  labels:
+    app: redis
+spec:
+  type: ClusterIP
+  selector:
+    app: redis
+  ports:
+  - name: redis
+    port: 6379
+    targetPort: 6379
+    protocol: TCP
+
+---
+# Kafka Headless Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: trading
+  labels:
+    app: kafka
+spec:
+  clusterIP: None
+  selector:
+    app: kafka
+  ports:
+  - name: kafka
+    port: 9092
+    targetPort: 9092
+    protocol: TCP
+  - name: controller
+    port: 9093
+    targetPort: 9093
+    protocol: TCP

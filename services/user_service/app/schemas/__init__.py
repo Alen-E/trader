@@ -8,6 +8,15 @@ from .user import (
     TOTP2FASetupResponse,
     AdminUserListResponse,
 )
+from .advanced import (
+    APIKeyCreateRequest,
+    APIKeyResponse,
+    APIKeyListResponse,
+    KYCSubmitRequest,
+    KYCStatusResponse,
+    AuditLogResponse,
+    AuditLogListResponse,
+)
 
 __all__ = [
     "UserRegisterRequest",
@@ -17,4 +26,11 @@ __all__ = [
     "AuthTokenResponse",
     "TOTP2FASetupResponse",
     "AdminUserListResponse",
+    "APIKeyCreateRequest",
+    "APIKeyResponse",
+    "APIKeyListResponse",
+    "KYCSubmitRequest",
+    "KYCStatusResponse",
+    "AuditLogResponse",
+    "AuditLogListResponse",
 ]

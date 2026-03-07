@@ -1,0 +1,535 @@
+# ============================================================================
+# PHASE 8: Production-Grade Docker Compose Configuration
+# MULTI-TENANT SAAS AI TRADING PLATFORM
+# ============================================================================
+#
+# This docker-compose.yml is the SINGLE SOURCE OF TRUTH for all services.
+# All old /docker directories are deprecated.
+#
+# Services:
+#   Infrastructure: postgres, redis
+#   Core: api-gateway, auth-service, user-service
+#   Trading: wallet-service, execution-service, risk-service, strategy-service
+#   Support: audit-service, notification-service, admin-service
+#   Frontend: frontend (Next.js)
+#
+# Network: trading_net (bridge, internal)
+# Startup Order: Postgres → Redis → Core Services → Trading Services → Frontend
+#
+# ============================================================================
+
+version: '3.9'
+
+networks:
+  trading_net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+# ============================================================================
+# PHASE 0: INFRASTRUCTURE (Database & Cache)
+# ============================================================================
+
+services:
+
+  # PostgreSQL 15 - Primary data store
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: trading
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - trading_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d trading"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Redis 7 - Caching & coordination
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks:
+      - trading_net
+    command: redis-server --appendonly no --maxmemory 512mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================================================
+# CORE SERVICES (Auth & User Management)
+# ============================================================================
+
+  # API Gateway - Central entry point
+  api_gateway:
+    build:
+      context: ../services/api_gateway
+      dockerfile: Dockerfile
+    container_name: api_gateway
+    ports:
+      - "9000:8000"
+    networks:
+      - trading_net
+    environment:
+      SERVICE_NAME: api_gateway
+      ENV: production
+      LOG_LEVEL: info
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/trading
+      REDIS_URL: redis://redis:6379
+      # Service registry
+      AUTH_SERVICE_URL: http://auth_service:8000
+      USER_SERVICE_URL: http://user_service:8001
+      WALLET_SERVICE_URL: http://wallet_service:8008
+      EXECUTION_SERVICE_URL: http://execution_service:8004
+      RISK_SERVICE_URL: http://risk_service:8006
+      STRATEGY_SERVICE_URL: http://strategy_service:8003
+      NOTIFICATION_SERVICE_URL: http://notification_service:8007
+      AUDIT_SERVICE_URL: http://audit_service:8010
+      ADMIN_SERVICE_URL: http://admin_service:8011
+      # Security
+      CORS_ORIGINS: "http://localhost:3000,http://localhost:3001"
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-your-secret-key-change-in-production}
+      JWT_ALGORITHM: HS256
+      JWT_EXPIRATION_HOURS: 24
+      # Rate limiting
+      RATE_LIMIT_REQUESTS: 1000
+      RATE_LIMIT_WINDOW_SECONDS: 60
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Auth Service - JWT token management
+  auth_service:
+    build:
+      context: ../services/user_service
+      dockerfile: Dockerfile
+    container_name: auth_service
+    ports:
+      - "8000:8000"
+    networks:
+      - trading_net
+    environment:
+      SERVICE_NAME: auth_service
+      ENV: production
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/trading
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-your-secret-key-change-in-production}
+      JWT_ALGORITHM: HS256
+      JWT_EXPIRATION_HOURS: 24
+      # 2FA
+      TOTP_ENABLED: "true"
+      # Email (optional)
+      SMTP_SERVER: smtp.gmail.com
+      SMTP_PORT: 587
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # User Service - User management & profiles
+  user_service:
+    build:
+      context: ../services/user_service
+      dockerfile: Dockerfile
+    container_name: user_service
+    ports:
+      - "8001:8000"
+    networks:
+      - trading_net
+    environment:
+      SERVICE_NAME: user_service
+      ENV: production
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/trading
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-your-secret-key-change-in-production}
+      API_GATEWAY_URL: http://api_gateway:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================================================
+# TRADING SERVICES
+# ============================================================================
+
+  # Wallet Service - Balance & transaction management
+  wallet_service:
+    build:
+      context: ../services/wallet_service
+      dockerfile: Dockerfile
+    container_name: wallet_service
+    ports:
+      - "8008:8000"
+    networks:
+      - trading_net
+    environment:
+      SERVICE_NAME: wallet_service
+      ENV: production
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/trading
+      REDIS_URL: redis://redis:6379
+      USER_SERVICE_URL: http://user_service:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Risk Service - Position limits & risk enforcement
+  risk_service:
+    build:
+      context: ../services/risk_service
+      dockerfile: Dockerfile
+    container_name: risk_service
+    ports:
+      - "8006:8000"
+    networks:
+      - trading_net
+    environment:
+      SERVICE_NAME: risk_service
+      ENV: production
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/trading
+      REDIS_URL: redis://redis:6379
+      # Risk parameters
+      MAX_POSITION_SIZE: "100000"
+      MAX_DAILY_LOSS_PERCENT: "5"
+      MAX_LEVERAGE: "10"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Strategy Service - Strategy management & execution
+  strategy_service:
+    build:
+      context: ../services/strategy_service
+      dockerfile: Dockerfile
+    container_name: strategy_service
+    ports:
+      - "8003:8000"
+    networks:
+      - trading_net
+    environment:
+      SERVICE_NAME: strategy_service
+      ENV: production
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/trading
+      REDIS_URL: redis://redis:6379
+      EXECUTION_SERVICE_URL: http://execution_service:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Execution Service - Trade execution & order management
+  execution_service:
+    build:
+      context: ../services/execution_service
+      dockerfile: Dockerfile
+    container_name: execution_service
+    ports:
+      - "8004:8000"
+    networks:
+      - trading_net
+    environment:
+      SERVICE_NAME: execution_service
+      ENV: production
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/trading
+      REDIS_URL: redis://redis:6379
+      WALLET_SERVICE_URL: http://wallet_service:8000
+      RISK_SERVICE_URL: http://risk_service:8000
+      NOTIFICATION_SERVICE_URL: http://notification_service:8000
+      # Execution parameters
+      MAX_SLIPPAGE_BPS: "50"
+      TAKER_FEE_RATE: "0.0004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================================================
+# SUPPORT SERVICES
+# ============================================================================
+
+  # Audit Service - Compliance & audit logging
+  audit_service:
+    build:
+      context: ../services/audit_service
+      dockerfile: Dockerfile
+    container_name: audit_service
+    ports:
+      - "8010:8000"
+    networks:
+      - trading_net
+    environment:
+      SERVICE_NAME: audit_service
+      ENV: production
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/trading
+      REDIS_URL: redis://redis:6379
+      # Audit retention
+      AUDIT_RETENTION_DAYS: 2555  # 7 years
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Notification Service - Email/SMS/push notifications
+  notification_service:
+    build:
+      context: ../services/notification_service
+      dockerfile: Dockerfile
+    container_name: notification_service
+    ports:
+      - "8007:8000"
+    networks:
+      - trading_net
+    environment:
+      SERVICE_NAME: notification_service
+      ENV: production
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/trading
+      REDIS_URL: redis://redis:6379
+      # Email configuration
+      SMTP_SERVER: ${SMTP_SERVER:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      # Notification queue
+      QUEUE_SIZE: "10000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Admin Service - Admin API and monitoring
+  admin_service:
+    build:
+      context: ../services/admin_api
+      dockerfile: Dockerfile
+    container_name: admin_service
+    ports:
+      - "8011:8000"
+    networks:
+      - trading_net
+    environment:
+      SERVICE_NAME: admin_service
+      ENV: production
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/trading
+      REDIS_URL: redis://redis:6379
+      # Admin config
+      REQUIRE_2FA: "true"
+      LOG_LEVEL: debug
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================================================
+# FRONTEND
+# ============================================================================
+
+  frontend:
+    build:
+      context: ../frontend_ng
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:9000
+    container_name: frontend
+    ports:
+      - "3000:3000"
+    networks:
+      - trading_net
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: http://api_gateway:9000
+      NEXT_PUBLIC_LOG_LEVEL: info
+    depends_on:
+      api_gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ============================================================================
+# VALIDATION & TESTING
+# ============================================================================
+#
+# After: docker compose up --build
+#
+# Check service health:
+#   curl http://localhost:9000/health          # API Gateway
+#   curl http://localhost:8000/health          # Auth Service
+#   curl http://localhost:8001/health          # User Service
+#   curl http://localhost:8008/health          # Wallet Service
+#   curl http://localhost:8003/health          # Strategy Service
+#   curl http://localhost:8004/health          # Execution Service
+#   curl http://localhost:8006/health          # Risk Service
+#   curl http://localhost:8010/health          # Audit Service
+#   curl http://localhost:8007/health          # Notification Service
+#   curl http://localhost:8011/health          # Admin Service
+#   curl http://localhost:3000                 # Frontend
+#
+# View logs:
+#   docker compose logs api_gateway
+#   docker compose logs user_service
+#   docker compose logs -f postgres            # Follow postgres logs
+#
+# Stop all services:
+#   docker compose down
+#
+# ============================================================================

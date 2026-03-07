@@ -275,3 +275,136 @@ class StrategyPerformanceUpdatedEvent:
     total_return: Decimal
     monthly_return: Decimal
     timestamp: datetime = field(default_factory=datetime.utcnow)
+
+
+@dataclass(frozen=True)
+class StrategyVersionReleasedEvent:
+    """Emitted when new version of strategy is released."""
+    event_id: str
+    strategy_id: str
+    version: str
+    previous_version: Optional[str] = None
+    timestamp: datetime = field(default_factory=datetime.utcnow)
+
+
+@dataclass(frozen=True)
+class StrategyAIscoreUpdatedEvent:
+    """Emitted when AI score is updated for a strategy."""
+    event_id: str
+    strategy_id: str
+    ai_score: Decimal  # 0-100
+    previous_score: Optional[Decimal] = None
+    calculation_date: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=datetime.utcnow)
+
+
+@dataclass(frozen=True)
+class StrategyUnsubscribedEvent:
+    """Emitted when user unsubscribes from strategy."""
+    event_id: str
+    subscription_id: str
+    user_id: str
+    strategy_id: str
+    final_pnl: Decimal = Decimal("0")
+    timestamp: datetime = field(default_factory=datetime.utcnow)
+
+
+# ============================================================================
+# PERFORMANCE & SCORING MODELS
+# ============================================================================
+
+@dataclass(frozen=True)
+class StrategyPerformanceSnapshot:
+    """
+    Immutable snapshot of strategy performance.
+    Generated daily or per epoch for auditability and replay-safety.
+    """
+    snapshot_id: str
+    strategy_id: str
+    version: str
+    snapshot_date: datetime  # Date of snapshot
+    
+    # Returns & PnL
+    total_pnl: Decimal
+    total_return_pct: Decimal
+    
+    # Risk Metrics
+    sharpe_ratio: Decimal
+    sortino_ratio: Decimal
+    max_drawdown: Decimal
+    volatility: Decimal
+    
+    # Trade Metrics
+    total_trades: int
+    winning_trades: int
+    losing_trades: int
+    win_rate: Decimal
+    
+    # Fee Metrics
+    fees_generated: Decimal
+    
+    # Metadata
+    created_at: datetime = field(default_factory=datetime.utcnow)
+
+
+@dataclass
+class StrategyAIscoreCalculation:
+    """Calculation details for AI score (mutable during calculation)."""
+    strategy_id: str
+    version: str
+    
+    # Input metrics
+    risk_adjusted_return: Decimal  # Return / Volatility
+    drawdown_stability: Decimal    # 1 - (max_drawdown / max_return)
+    volatility_consistency: Decimal  # Inverse of volatility coefficient
+    recent_decay_factor: Decimal     # More recent performance weighted higher
+    
+    # Output
+    ai_score: Decimal  # 0-100 weighted average
+    calculation_date: datetime
+    
+    def calculate_score(self) -> Decimal:
+        """
+        Calculate deterministic AI score.
+        Formula:
+        score = (40% * risk_adjusted) + (30% * drawdown_stability) + 
+                (20% * volatility) + (10% * recent_decay)
+        All normalized to 0-100 scale.
+        """
+        # Normalize inputs to 0-100
+        risk_adj_norm = min(Decimal(100), self.risk_adjusted_return * Decimal(10))
+        drawdown_norm = self.drawdown_stability * Decimal(100)
+        volatility_norm = self.volatility_consistency * Decimal(100)
+        decay_norm = self.recent_decay_factor * Decimal(100)
+        
+        # Weighted calculation
+        score = (
+            (risk_adj_norm * Decimal("0.40")) +
+            (drawdown_norm * Decimal("0.30")) +
+            (volatility_norm * Decimal("0.20")) +
+            (decay_norm * Decimal("0.10"))
+        )
+        
+        return min(Decimal(100), max(Decimal(0), score))
+
+
+@dataclass(frozen=True)
+class StrategyMarketplaceMetadata:
+    """
+    Extended metadata for strategy in marketplace.
+    Includes deprecated/replacement tracking.
+    """
+    strategy_id: str
+    version: str
+    ai_score: Optional[Decimal]  # Latest AI score (0-100)
+    is_deprecated: bool = False
+    deprecation_reason: Optional[str] = None
+    replacement_strategy_id: Optional[str] = None  # If deprecated, new strategy
+    replacement_version: Optional[str] = None
+    new_subscriptions_allowed: bool = True
+    category: str = "ai_hybrid"  # trend, mean_reversion, breakout, ai_hybrid
+    approval_status: str = "APPROVED"  # PENDING, APPROVED, REJECTED
+    approved_at: Optional[datetime] = None
+    last_performance_update: Optional[datetime] = None
+    total_users: int = 0
+    total_aum: Decimal = Decimal("0")  # Assets under management

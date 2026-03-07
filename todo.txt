@@ -1,0 +1,8 @@
+Live Strategy Execution Engine + Order Simulation Layer
+
+what step should we use to train and test this ai trading platform offline and online. 
+where to get the data from training and testing 
+
+
+write a prompt to get and use Binance data to use for offline training. 
+use 2 years for training and 1 year for testing (2020 to 2023) and 3 years for training and 2 years for testing (2020 to 2025). it should be able to train, test and then give progress reports after each phase of training and testiing

@@ -87,8 +87,8 @@ async def register(
         logger.warning(f"Registration failed: user {request.email} already exists")
         raise HTTPException(status_code=409, detail="User already exists")
     
-    # Create user
-    user_id = uuid.uuid4()
+    # Create user with string UUID
+    user_id = str(uuid.uuid4())
     user = User(
         user_id=user_id,
         email=request.email,
@@ -104,7 +104,7 @@ async def register(
     if notification_client:
         try:
             notification_client.send_webhook_notification(
-                user_id=str(user_id),
+                user_id=user_id,
                 webhook_url="https://webhook.example.com/user-created",
                 trigger_type="user_created",
                 message=f"Welcome! Your account {request.email} has been created successfully."

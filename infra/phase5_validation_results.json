@@ -1,0 +1,49 @@
+{
+  "timestamp": "2026-02-24T23:28:17.153408",
+  "phase": "5 - System Validation",
+  "services_health": {
+    "Data Service": {
+      "status": "[ERROR] NOT REACHABLE",
+      "error": "Connection refused"
+    },
+    "Feature Service": {
+      "status": "[ERROR] NOT REACHABLE",
+      "error": "Connection refused"
+    },
+    "Strategy Service": {
+      "status": "[ERROR] NOT REACHABLE",
+      "error": "Connection refused"
+    },
+    "Execution Service": {
+      "status": "[ERROR] NOT REACHABLE",
+      "error": "Connection refused"
+    },
+    "Backtest Service": {
+      "status": "[ERROR] NOT REACHABLE",
+      "error": "Connection refused"
+    }
+  },
+  "smoke_tests": {
+    "data_service": "[ERROR] FAIL: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+    "feature_service": "[ERROR] FAIL: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+    "strategy_service": "[ERROR] FAIL: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+    "execution_service": "[ERROR] FAIL: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+    "backtest_service": "[ERROR] FAIL: ('Connection aborted.', ConnectionAbortedError(10053, 'An established connection was aborted by the software in your host machine', None, 10053, None))",
+    "inter_service_communication": "[ERROR] FAIL: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+  },
+  "summary": {
+    "total_tests": 6,
+    "passed_tests": 0,
+    "failed_tests": 6,
+    "pass_rate": "0.0%",
+    "timestamp": "2026-02-24T23:28:22.276609",
+    "port_availability": {
+      "8001 (Data)": "[OK] Available",
+      "8002 (Feature)": "[OK] Available",
+      "8003 (Strategy)": "[OK] Available",
+      "8004 (Execution)": "[OK] Available",
+      "8005 (Backtest)": "[OK] Available",
+      "6379 (Redis)": "[OK] Available"
+    }
+  }
+}

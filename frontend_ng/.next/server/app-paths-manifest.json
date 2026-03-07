@@ -1,0 +1,17 @@
+{
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/dashboard/admin/page": "app/dashboard/admin/page.js",
+  "/dashboard/backtest/page": "app/dashboard/backtest/page.js",
+  "/dashboard/history/page": "app/dashboard/history/page.js",
+  "/dashboard/page": "app/dashboard/page.js",
+  "/dashboard/risk/page": "app/dashboard/risk/page.js",
+  "/dashboard/settings/page": "app/dashboard/settings/page.js",
+  "/dashboard/strategy-control/page": "app/dashboard/strategy-control/page.js",
+  "/dashboard/subscription/page": "app/dashboard/subscription/page.js",
+  "/dashboard/trading/page": "app/dashboard/trading/page.js",
+  "/dashboard/wallet/page": "app/dashboard/wallet/page.js",
+  "/login/page": "app/login/page.js",
+  "/page": "app/page.js",
+  "/register/page": "app/register/page.js"
+}

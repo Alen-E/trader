@@ -244,6 +244,98 @@ CREATE TABLE IF NOT EXISTS daily_user_risk_snapshot (
 
 CREATE INDEX idx_daily_user ON daily_user_risk_snapshot(user_id);
 CREATE INDEX idx_daily_date ON daily_user_risk_snapshot(snapshot_date);
+
+
+-- Strategy performance snapshots (immutable, audit trail)
+CREATE TABLE IF NOT EXISTS strategy_performance_snapshots (
+    snapshot_id VARCHAR(256) PRIMARY KEY,
+    strategy_id VARCHAR(256) NOT NULL,
+    version VARCHAR(32) NOT NULL,
+    snapshot_date TIMESTAMP NOT NULL,
+    total_pnl DECIMAL(20, 8),
+    total_return_pct DECIMAL(10, 4),
+    sharpe_ratio DECIMAL(8, 4),
+    sortino_ratio DECIMAL(8, 4),
+    max_drawdown DECIMAL(8, 4),
+    volatility DECIMAL(8, 4),
+    total_trades INT,
+    winning_trades INT,
+    losing_trades INT,
+    win_rate DECIMAL(8, 4),
+    fees_generated DECIMAL(20, 8),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(strategy_id) REFERENCES strategies(strategy_id),
+    UNIQUE(strategy_id, version, snapshot_date)
+);
+
+CREATE INDEX idx_perf_snapshot_strategy ON strategy_performance_snapshots(strategy_id);
+CREATE INDEX idx_perf_snapshot_date ON strategy_performance_snapshots(snapshot_date);
+CREATE INDEX idx_perf_snapshot_created ON strategy_performance_snapshots(created_at);
+
+
+-- AI score calculations and history
+CREATE TABLE IF NOT EXISTS ai_score_calculations (
+    calculation_id VARCHAR(256) PRIMARY KEY,
+    strategy_id VARCHAR(256) NOT NULL,
+    version VARCHAR(32) NOT NULL,
+    risk_adjusted_return DECIMAL(8, 4),
+    drawdown_stability DECIMAL(8, 4),
+    volatility_consistency DECIMAL(8, 4),
+    recent_decay_factor DECIMAL(8, 4),
+    ai_score DECIMAL(5, 2),  -- 0-100
+    calculation_date TIMESTAMP NOT NULL,
+    calculation_hash VARCHAR(256),  -- SHA256 for determinism verification
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(strategy_id) REFERENCES strategies(strategy_id)
+);
+
+CREATE INDEX idx_ai_score_strategy ON ai_score_calculations(strategy_id);
+CREATE INDEX idx_ai_score_date ON ai_score_calculations(calculation_date);
+CREATE INDEX idx_ai_score_created ON ai_score_calculations(created_at);
+
+
+-- Latest AI scores (materialized view equivalent)
+CREATE TABLE IF NOT EXISTS ai_score_latest (
+    strategy_id VARCHAR(256) PRIMARY KEY,
+    version VARCHAR(32) NOT NULL,
+    ai_score DECIMAL(5, 2),  -- 0-100
+    previous_score DECIMAL(5, 2),
+    calculation_date TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(strategy_id) REFERENCES strategies(strategy_id)
+);
+
+CREATE INDEX idx_ai_score_latest_score ON ai_score_latest(ai_score DESC);
+CREATE INDEX idx_ai_score_latest_updated ON ai_score_latest(updated_at);
+
+
+-- Strategy marketplace metadata (deprecation, category, approval status, etc)
+CREATE TABLE IF NOT EXISTS strategy_marketplace_metadata (
+    metadata_id VARCHAR(256) PRIMARY KEY,
+    strategy_id VARCHAR(256) NOT NULL UNIQUE,
+    version VARCHAR(32) NOT NULL,
+    category VARCHAR(64),  -- trend, mean_reversion, breakout, ai_hybrid
+    approval_status VARCHAR(32),  -- PENDING, APPROVED, REJECTED
+    approved_at TIMESTAMP,
+    is_deprecated BOOLEAN DEFAULT FALSE,
+    deprecation_reason TEXT,
+    replacement_strategy_id VARCHAR(256),  -- If deprecated
+    replacement_version VARCHAR(32),
+    new_subscriptions_allowed BOOLEAN DEFAULT TRUE,
+    total_users INT DEFAULT 0,
+    total_aum DECIMAL(20, 8) DEFAULT 0,
+    last_performance_update TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(strategy_id) REFERENCES strategies(strategy_id),
+    FOREIGN KEY(replacement_strategy_id) REFERENCES strategies(strategy_id)
+);
+
+CREATE INDEX idx_metadata_strategy ON strategy_marketplace_metadata(strategy_id);
+CREATE INDEX idx_metadata_category ON strategy_marketplace_metadata(category);
+CREATE INDEX idx_metadata_status ON strategy_marketplace_metadata(approval_status);
+CREATE INDEX idx_metadata_deprecated ON strategy_marketplace_metadata(is_deprecated);
+CREATE INDEX idx_metadata_updated ON strategy_marketplace_metadata(updated_at);
 """
 
 

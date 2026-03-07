@@ -48,7 +48,7 @@ RUN groupadd -r -g 1000 appuser && \
 
 WORKDIR /app
 
-COPY --from=builder /usr/local/lib/python${PYTHON_VERSION}/site-packages /usr/local/lib/python${PYTHON_VERSION}/site-packages
+COPY --from=builder /usr/local/lib /usr/local/lib
 COPY --from=builder /usr/local/bin /usr/local/bin
 
 COPY --chown=appuser:appuser app ./app
@@ -56,8 +56,8 @@ COPY --chown=appuser:appuser app ./app
 USER appuser:appuser
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
-    CMD curl -f http://localhost:8700/health 2>/dev/null || exit 1
+    CMD curl -f http://localhost:8012/health 2>/dev/null || exit 1
 
-EXPOSE 8700
+EXPOSE 8012
 
-CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8700"]
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8012"]

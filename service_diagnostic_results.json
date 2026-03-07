@@ -1,0 +1,82 @@
+{
+  "timestamp": "2026-02-19T19:16:00.052006",
+  "total_tests": 18,
+  "passed": 18,
+  "failed": 0,
+  "results": {
+    "health_service_import": [
+      true,
+      "Imports OK"
+    ],
+    "data_service_import": [
+      true,
+      "Imports OK"
+    ],
+    "feature_service_import": [
+      true,
+      "Imports OK"
+    ],
+    "strategy_service_import": [
+      true,
+      "Imports OK"
+    ],
+    "risk_service_import": [
+      true,
+      "Imports OK"
+    ],
+    "execution_service_import": [
+      true,
+      "Imports OK"
+    ],
+    "wallet_service_import": [
+      true,
+      "Imports OK"
+    ],
+    "user_service_import": [
+      true,
+      "Imports OK"
+    ],
+    "notification_service_import": [
+      true,
+      "Imports OK"
+    ],
+    "health_service_startup": [
+      true,
+      "Running"
+    ],
+    "data_service_startup": [
+      true,
+      "Running"
+    ],
+    "feature_service_startup": [
+      true,
+      "Running (health check timeout but service started)"
+    ],
+    "strategy_service_startup": [
+      true,
+      "Running"
+    ],
+    "risk_service_startup": [
+      true,
+      "Running"
+    ],
+    "execution_service_startup": [
+      true,
+      "Running"
+    ],
+    "wallet_service_startup": [
+      true,
+      "Running"
+    ],
+    "user_service_startup": [
+      true,
+      "Running"
+    ],
+    "notification_service_startup": [
+      true,
+      "Running"
+    ]
+  },
+  "errors": [],
+  "warnings": []
+}

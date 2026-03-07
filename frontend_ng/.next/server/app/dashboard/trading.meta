@@ -1,0 +1,16 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/trading/layout,_N_T_/dashboard/trading/page,_N_T_/dashboard/trading"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/dashboard/trading/__PAGE__",
+    "/dashboard/trading",
+    "/dashboard",
+    "/_index",
+    "/_head"
+  ]
+}

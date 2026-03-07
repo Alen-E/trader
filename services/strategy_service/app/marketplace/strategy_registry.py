@@ -183,8 +183,7 @@ class StrategyRegistry:
         seen = set()
 
         for strategy_id in self._versions:
-            if seen:
-                strategy_id in seen
+            if strategy_id in seen:
                 continue
             seen.add(strategy_id)
 
@@ -196,6 +195,15 @@ class StrategyRegistry:
                 result.append(latest)
 
         return result
+    
+    def get_all_active_strategies(self) -> List[StrategyRegistration]:
+        """
+        Get all active strategies (accepting new subscriptions).
+        
+        Returns:
+            List of active StrategyRegistration
+        """
+        return self.list_strategies(include_deprecated=False)
 
     def list_versions(self, strategy_id: str) -> List[StrategyRegistration]:
         """

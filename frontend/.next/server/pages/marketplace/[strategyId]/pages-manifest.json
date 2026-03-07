@@ -1,0 +1,3 @@
+{
+  "/marketplace/[strategyId]": "pages/marketplace/[strategyId].js"
+}

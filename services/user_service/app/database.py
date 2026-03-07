@@ -2,16 +2,22 @@
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
+from app.core.config import settings
 
-# Use SQLite for local testing
-DATABASE_URL = "sqlite:///./user_service.db"
-
+# PostgreSQL engine configuration with connection pooling
 engine = create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    pool_pre_ping=True
+    settings.DATABASE_URL,
+    pool_pre_ping=True,  # Test connections before using them
+    pool_size=10,        # Number of connections to keep in the pool
+    max_overflow=20,     # Maximum overflow connections beyond pool_size
+    echo=False
 )
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+SessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=engine
+)
 
 
 def get_db() -> Session:

@@ -5,16 +5,18 @@ import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-# Use SQLite for local testing, or PostgreSQL if env var is set
+# Use PostgreSQL for production, SQLite for local testing if needed
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "sqlite:///./wallet_service.db"
+    "postgresql+psycopg2://postgres:postgres@postgres:5432/ai_trader"
 )
 
 if DATABASE_URL.startswith("postgresql"):
     engine = create_engine(
         DATABASE_URL,
         pool_pre_ping=True,
+        pool_size=10,
+        max_overflow=20,
     )
 else:
     engine = create_engine(

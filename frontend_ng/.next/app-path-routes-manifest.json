@@ -1,0 +1,17 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/dashboard/admin/page": "/dashboard/admin",
+  "/dashboard/backtest/page": "/dashboard/backtest",
+  "/dashboard/history/page": "/dashboard/history",
+  "/dashboard/page": "/dashboard",
+  "/dashboard/risk/page": "/dashboard/risk",
+  "/dashboard/settings/page": "/dashboard/settings",
+  "/dashboard/strategy-control/page": "/dashboard/strategy-control",
+  "/dashboard/subscription/page": "/dashboard/subscription",
+  "/dashboard/trading/page": "/dashboard/trading",
+  "/dashboard/wallet/page": "/dashboard/wallet",
+  "/login/page": "/login",
+  "/page": "/",
+  "/register/page": "/register"
+}

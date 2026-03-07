@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 40, "column": 0}, "map": {"version":3,"sources":["file:///C:/Users/HP/Desktop/x/ai_trader2/frontend/src/pages/_document.tsx"],"sourcesContent":["/**\r\n * Next.js Document - HTML Wrapper\r\n * Sets up base HTML structure and metadata\r\n */\r\n\r\nimport { Html, Head, Main, NextScript } from 'next/document';\r\n\r\nexport default function Document() {\r\n  return (\r\n    <Html lang=\"en\">\r\n      <Head>\r\n        <meta charSet=\"utf-8\" />\r\n        <meta name=\"theme-color\" content=\"#000000\" />\r\n      </Head>\r\n      <body className=\"bg-slate-900 text-slate-50\">\r\n        <Main />\r\n        <NextScript />\r\n      </body>\r\n    </Html>\r\n  );\r\n}\r\n"],"names":[],"mappings":";;;;;AAAA;;;CAGC,GAED;;;AAEe,SAAS;IACtB,qBACE,qKAAC,iIAAI;QAAC,MAAK;;0BACT,qKAAC,iIAAI;;kCACH,qKAAC;wBAAK,SAAQ;;;;;;kCACd,qKAAC;wBAAK,MAAK;wBAAc,SAAQ;;;;;;;;;;;;0BAEnC,qKAAC;gBAAK,WAAU;;kCACd,qKAAC,iIAAI;;;;;kCACL,qKAAC,uIAAU;;;;;;;;;;;;;;;;;AAInB"}}]
+}

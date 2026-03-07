@@ -23,6 +23,7 @@ from app.schemas import (
 # Add notification service to path
 notification_service_path = str(Path(__file__).parent.parent.parent.parent / "notification_service")
 if notification_service_path not in sys.path:
+    sys.path.append(notification_service_path)
 
 try:
     from notification_client import NotificationClient

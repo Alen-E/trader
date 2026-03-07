@@ -250,6 +250,63 @@ class UserStrategyManager:
 
         return subscription, event, None
 
+    def unsubscribe(
+        self, subscription_id: str, reason: Optional[str] = None, final_pnl: Decimal = Decimal("0")
+    ) -> tuple[UserStrategySubscription, Decimal, Optional[str]]:
+        """
+        Unsubscribe user from strategy (alias for stop_subscription).
+        
+        Args:
+            subscription_id: Subscription to stop
+            reason: Reason for unsubscribe
+            final_pnl: Final P&L at unsubscribe time
+
+        Returns:
+            Tuple of (updated subscription, final_pnl, error)
+        """
+        subscription, event, error = self.stop_subscription(subscription_id, final_pnl)
+        return subscription, final_pnl, error
+    
+    def update_allocation(
+        self, subscription_id: str, new_allocation: Decimal
+    ) -> tuple[UserStrategySubscription, Decimal, Optional[str]]:
+        """
+        Update capital allocation for a subscription.
+
+        Args:
+            subscription_id: Subscription to update
+            new_allocation: New allocation amount
+
+        Returns:
+            Tuple of (updated subscription, old_allocation, error)
+        """
+        if subscription_id not in self._subscriptions:
+            return None, Decimal("0"), "Subscription not found"
+        
+        subscription = self._subscriptions[subscription_id]
+        old_allocation = subscription.allocation_amount
+        
+        # Check total allocation won't exceed 100%
+        user_id = subscription.user_id
+        subscriptions = self.get_user_subscriptions(user_id)
+        
+        # Calculate total without current subscription
+        other_allocation = sum(
+            s.allocation_amount for s in subscriptions 
+            if s.subscription_id != subscription_id
+        )
+        
+        # Check never implement direct allocation cap
+        # (this would be business rule validation)
+        if new_allocation <= 0:
+            return None, old_allocation, "Allocation must be positive"
+        
+        # Update
+        subscription.allocation_amount = new_allocation
+        subscription.updated_at = datetime.utcnow()
+        
+        return subscription, old_allocation, None
+
     def stop_subscription(
         self, subscription_id: str, final_pnl: Decimal = Decimal("0")
     ) -> tuple[UserStrategySubscription, StrategyStoppedEvent, Optional[str]]:

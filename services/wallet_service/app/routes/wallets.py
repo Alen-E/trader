@@ -31,6 +31,9 @@ from app.database import get_db
 # Add notification service to path
 notification_service_path = str(Path(__file__).parent.parent.parent.parent / "notification_service")
 if notification_service_path not in sys.path:
+    sys.path.insert(0, notification_service_path)
+
+logger = logging.getLogger(__name__)
 
 try:
     from notification_client import NotificationClient
@@ -39,7 +42,6 @@ except ImportError:
     logger.warning("Notification service not available")
     notification_client = None
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/wallets", tags=["wallets"])
 
 # Event sequence counter

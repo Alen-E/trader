@@ -1,0 +1,338 @@
+---
+# API Gateway ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-gateway-config
+  namespace: trading
+data:
+  SERVICE_NAME: "api-gateway"
+  SERVICE_PORT: "8000"
+  METRICS_PORT: "9000"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  REDIS_URL: "redis://redis:6379/0"
+  KAFKA_BROKERS: "kafka-0:9092,kafka-1:9092,kafka-2:9092"
+  MODE: "production"
+  ENABLE_CORS: "true"
+  CORS_ORIGINS: "https://api.trading.example.com,https://www.trading.example.com"
+  RATE_LIMIT_ENABLED: "true"
+  RATE_LIMIT_REQUESTS: "1000"
+  RATE_LIMIT_WINDOW: "60"
+  REQUEST_TIMEOUT: "30"
+  ENABLE_CACHING: "true"
+  CACHE_TTL: "300"
+  ENABLE_REQUEST_LOGGING: "true"
+  ENABLE_TRACING: "true"
+  JAEGER_ENDPOINT: "http://jaeger:14268/api/traces"
+  PROMETHEUS_ENABLED: "true"
+
+---
+# Wallet Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wallet-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "wallet_service"
+  SERVICE_PORT: "8008"
+  METRICS_PORT: "9001"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  REDIS_URL: "redis://redis:6379/1"
+  KAFKA_BROKERS: "kafka-0:9092,kafka-1:9092,kafka-2:9092"
+  MODE: "production"
+  ENABLE_LEDGER_VALIDATION: "true"
+  LEDGER_SYNC_INTERVAL: "60"
+  ENABLE_AUDIT_LOGGING: "true"
+  MAX_CONCURRENT_TRANSACTIONS: "100"
+  TRANSACTION_TIMEOUT: "30"
+  ENABLE_CACHING: "true"
+  CACHE_TTL: "60"
+
+---
+# Execution Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: execution-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "execution_service"
+  SERVICE_PORT: "8005"
+  METRICS_PORT: "9002"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  KAFKA_BROKERS: "kafka-0:9092,kafka-1:9092,kafka-2:9092"
+  MODE: "production"
+  ENABLE_DRY_RUN: "false"
+  ORDER_TIMEOUT: "30"
+  ORDER_BATCH_SIZE: "100"
+  ORDER_BATCH_WINDOW: "5"
+  MAX_RETRIES: "3"
+  RETRY_BACKOFF_MS: "500"
+  ENABLE_PARTIAL_FILLS: "true"
+  SLIPPAGE_TOLERANCE_PERCENT: "0.5"
+
+---
+# Risk Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: risk-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "risk_service"
+  SERVICE_PORT: "8006"
+  METRICS_PORT: "9003"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  REDIS_URL: "redis://redis:6379/2"
+  MODE: "production"
+  ENABLE_REAL_TIME_MONITORING: "true"
+  MONITORING_INTERVAL: "30"
+  MAX_POSITION_SIZE: "1000000"
+  MAX_DAILY_LOSS: "50000"
+  MAX_DRAWDOWN_PERCENT: "20"
+  CORRELATION_THRESHOLD: "0.85"
+  ENABLE_VAR_CALCULATION: "true"
+  VAR_CONFIDENCE_LEVEL: "0.95"
+
+---
+# Strategy Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: strategy-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "strategy_service"
+  SERVICE_PORT: "8004"
+  METRICS_PORT: "9004"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  KAFKA_BROKERS: "kafka-0:9092,kafka-1:9092,kafka-2:9092"
+  MODE: "production"
+  ENABLE_AI_MODELS: "true"
+  MODEL_UPDATE_INTERVAL: "3600"
+  SIGNAL_THRESHOLD: "0.65"
+  ENABLE_BACKTESTING: "true"
+  BACKTEST_WINDOW_DAYS: "90"
+  MAX_CONCURRENT_BACKTESTS: "5"
+
+---
+# Data Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: data-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "data_service"
+  SERVICE_PORT: "8003"
+  METRICS_PORT: "9005"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  REDIS_URL: "redis://redis:6379/3"
+  MODE: "production"
+  ENABLE_MARKET_DATA: "true"
+  MARKET_DATA_SYNC_INTERVAL: "5"
+  ENABLE_HISTORICAL_DATA: "true"
+  DATA_RETENTION_DAYS: "1095"
+  ENABLE_CACHING: "true"
+  CACHE_TTL: "300"
+
+---
+# Feature Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: feature-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "feature_service"
+  SERVICE_PORT: "8009"
+  METRICS_PORT: "9006"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  REDIS_URL: "redis://redis:6379/4"
+  MODE: "production"
+  ENABLE_FEATURE_STORE: "true"
+  FEATURE_UPDATE_INTERVAL: "300"
+  ENABLE_FEATURE_ENGINEERING: "true"
+  MAX_FEATURES: "10000"
+
+---
+# Notification Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: notification-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "notification_service"
+  SERVICE_PORT: "8010"
+  METRICS_PORT: "9007"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  KAFKA_BROKERS: "kafka-0:9092,kafka-1:9092,kafka-2:9092"
+  MODE: "production"
+  ENABLE_EMAIL: "true"
+  ENABLE_SMS: "true"
+  ENABLE_SLACK: "true"
+  ENABLE_TELEGRAM: "true"
+  NOTIFICATION_RETRY_ATTEMPTS: "3"
+  NOTIFICATION_RETRY_DELAY: "60"
+  EMAIL_FROM: "noreply@trading.example.com"
+
+---
+# Audit Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: audit-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "audit_service"
+  SERVICE_PORT: "8011"
+  METRICS_PORT: "9008"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  KAFKA_BROKERS: "kafka-0:9092,kafka-1:9092,kafka-2:9092"
+  MODE: "production"
+  ENABLE_COMPLIANCE_AUDIT: "true"
+  AUDIT_RETENTION_DAYS: "2555"
+  ENABLE_ENCRYPTION: "true"
+  LOG_ALL_TRANSACTIONS: "true"
+
+---
+# User Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: user-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "user_service"
+  SERVICE_PORT: "8001"
+  METRICS_PORT: "9009"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  REDIS_URL: "redis://redis:6379/5"
+  MODE: "production"
+  PASSWORD_MIN_LENGTH: "12"
+  PASSWORD_REQUIRE_SPECIAL_CHARS: "true"
+  SESSION_TIMEOUT_MINUTES: "30"
+  ENABLE_2FA: "true"
+
+---
+# Auth Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "auth_service"
+  SERVICE_PORT: "8002"
+  METRICS_PORT: "9010"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  REDIS_URL: "redis://redis:6379/6"
+  MODE: "production"
+  JWT_ALGORITHM: "HS256"
+  JWT_EXPIRATION_HOURS: "24"
+  REFRESH_TOKEN_EXPIRATION_DAYS: "30"
+  PASSWORD_HASH_ALGORITHM: "bcrypt"
+  ENABLE_RATE_LIMITING: "true"
+  LOGIN_RATE_LIMIT: "5"
+  LOGIN_RATE_LIMIT_WINDOW: "60"
+
+---
+# Fee Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fee-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "fee_service"
+  SERVICE_PORT: "8007"
+  METRICS_PORT: "9011"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  MODE: "production"
+  TRADING_FEE_PERCENT: "0.1"
+  WITHDRAWAL_FEE_FIXED: "2.5"
+  DEPOSIT_FEE_PERCENT: "0.005"
+  VOLUME_DISCOUNT_ENABLED: "true"
+  VIP_FEE_REDUCTION: "50"
+
+---
+# Governance Service ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: governance-service-config
+  namespace: trading
+data:
+  SERVICE_NAME: "governance_service"
+  SERVICE_PORT: "8012"
+  METRICS_PORT: "9012"
+  LOG_LEVEL: "INFO"
+  DATABASE_URL: "postgresql://postgres:@postgres:5432/trading"
+  MODE: "production"
+  ENABLE_COMPLIANCE_CHECKS: "true"
+  ENABLE_RISK_LIMITS: "true"
+  KYNAML_REQUIRED: "true"
+  ACCREDITED_INVESTOR_REQUIRED: "false"
+
+---
+# Postgres Configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: trading
+data:
+  postgresql.conf: |
+    max_connections = 200
+    shared_buffers = 256MB
+    effective_cache_size = 1GB
+    maintenance_work_mem = 64MB
+    checkpoint_completion_target = 0.9
+    wal_buffers = 16MB
+    default_statistics_target = 100
+    random_page_cost = 1.1
+    effective_io_concurrency = 200
+    work_mem = 1310kB
+    min_wal_size = 2GB
+    max_wal_size = 8GB
+    max_worker_processes = 4
+    max_parallel_workers_per_gather = 2
+    max_parallel_workers = 4
+    max_parallel_maintenance_workers = 2
+    log_min_duration_statement = 1000
+    log_statement = 'all'
+    log_duration = on
+
+---
+# Redis Configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-config
+  namespace: trading
+data:
+  redis.conf: |
+    maxmemory 2gb
+    maxmemory-policy allkeys-lru
+    timeout 300
+    tcp-keepalive 60
+    databases 16
+    save 900 1
+    save 300 10
+    save 60 10000
+    appendonly yes
+    appendfsync everysec

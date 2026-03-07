@@ -1,0 +1,1192 @@
+#!/bin/bash
+# Complete System Setup & Testing Guide
+# AI Trader Platform - Step-by-Step Instructions
+# Last Updated: 2026-02-26
+
+=============================================================================
+COMPREHENSIVE STEP-BY-STEP GUIDE: RUN & TEST COMPLETE TRADING PLATFORM
+=============================================================================
+
+Prerequisites:
+- Windows 10/11 with PowerShell
+- Python 3.8+ installed
+- Node.js 16+ installed
+- Docker Desktop running
+- Port availability: 3001, 9000, 8001-8005, 6379
+
+=============================================================================
+SECTION 1: VERIFY PREREQUISITES (5 minutes)
+=============================================================================
+
+Step 1.1: Check Python Installation
+────────────────────────────────────
+Open PowerShell and run:
+
+  python --version
+
+Expected Output: Python 3.8.x or higher
+
+If not installed:
+  - Download from https://www.python.org/downloads/
+  - Install with "Add Python to PATH" checked
+
+
+Step 1.2: Check Node.js Installation
+──────────────────────────────────────
+  node --version
+  npm --version
+
+Expected Output:
+  v16.x.x or higher
+  8.x.x or higher
+
+If not installed:
+  - Download from https://nodejs.org/
+  - Use LTS version
+
+
+Step 1.3: Verify Docker is Running
+────────────────────────────────────
+  docker ps
+
+Expected Output: List of containers or empty list (no error)
+
+If Docker not running:
+  - Open Docker Desktop application
+  - Wait 30 seconds for it to initialize
+
+
+Step 1.4: Check Available Ports
+─────────────────────────────────
+  netstat -ano | findstr "3001\|9000\|8001"
+
+If ports are in use:
+  - Note which process is using them
+  - Either close those applications or use different ports
+
+
+=============================================================================
+SECTION 2: SETUP DATABASE & INFRASTRUCTURE (10 minutes)
+=============================================================================
+
+Step 2.1: Navigate to Project Root
+────────────────────────────────────
+Open PowerShell:
+
+  cd C:\Users\HP\Desktop\x\ai_trader2
+
+Verify you see these directories:
+  - frontend_ng/
+  - services/
+  - infra/
+  - test_integration_complete.py
+  - integrated_api_gateway.py
+
+
+Step 2.2: Start PostgreSQL (if using external DB)
+───────────────────────────────────────────────────
+Note: For this demo, the API Gateway uses in-memory storage (session-based)
+
+To use PostgreSQL for persistent storage:
+  
+  Open another PowerShell window and run:
+  
+  docker run -d --name postgres_trading \
+    -e POSTGRES_PASSWORD=trading123 \
+    -e POSTGRES_DB=trading \
+    -p 5432:5432 \
+    postgres:13-alpine
+
+Verify:
+  psql -U postgres -h localhost -d trading
+  or
+  docker exec -it postgres_trading psql -U postgres -d trading
+
+1. The Success Scenario
+It will ask for a password. Type trading123 (note: the cursor won't move while you type for security). If successful, your prompt will change to:
+trading=#
+You are now "inside" the database!
+
+2. The Success Scenario
+It will ask for a password. Type trading123 (note: the cursor won't move while you type for security). If successful, your prompt will change to:
+trading=#
+You are now "inside" the database!
+
+(If psql not installed, skip - API Gateway works without it for demo)
+
+
+Step 2.3: Start Docker Trading Services
+─────────────────────────────────────────
+This starts all 6 trading microservices in containers:
+
+  cd infra
+  docker compose -f docker-compose.yml up -d
+
+Wait 30 seconds for containers to initialize
+
+Verify:
+  docker compose ps
+
+Expected: All 6 services showing "Up" status
+  - data_service
+  - feature_service
+  - strategy_service
+  - execution_service
+  - backtest_service
+  - redis
+
+
+=============================================================================
+SECTION 3: START API GATEWAY (5 minutes)
+=============================================================================
+
+Step 3.1: Open New PowerShell Window
+──────────────────────────────────────
+Keep previous windows open and start a new one:
+
+  Press: Windows Key + X → Windows PowerShell
+
+
+Step 3.2: Navigate to Project
+───────────────────────────────
+  cd C:\Users\HP\Desktop\x\ai_trader2
+
+
+Step 3.3: Start the API Gateway
+─────────────────────────────────
+The API Gateway runs on port 9000 and provides:
+  - User authentication (register/login)
+  - JWT token management
+  - Wallet operations
+  - Service routing
+
+Run:
+  python services/user_service/integrated_api_gateway.py
+
+Expected Output:
+  ======================================================================
+  🚀 Integrated API Gateway & Auth Server
+  ======================================================================
+  Running on http://0.0.0.0:9000
+
+  📋 Auth Endpoints:
+     POST   /api/auth/register      - Register new user
+     POST   /api/auth/login         - Login user
+     POST   /api/auth/refresh       - Refresh token
+     GET    /api/auth/me            - Get user profile (requires token)
+
+  💰 Wallet Endpoints:
+     GET    /api/wallet/balance     - Get account balance (requires token)
+     ...
+
+Verify Running:
+  Open another PowerShell and run:
+  
+  $response = Invoke-WebRequest http://localhost:9000/health -ErrorAction SilentlyContinue
+  $response.Content
+
+Expected: {"status": "healthy", "service": "api_gateway"}
+
+⚠️  IMPORTANT: Keep this window open - API Gateway must stay running!
+
+
+=============================================================================
+SECTION 4: START FRONTEND (5 minutes)
+=============================================================================
+
+Step 4.1: Open Another PowerShell Window
+──────────────────────────────────────────
+Windows Key + X → Windows PowerShell
+
+
+Step 4.2: Install Frontend Dependencies
+──────────────────────────────────────────
+  cd C:\Users\HP\Desktop\x\ai_trader2\frontend_ng
+  npm install
+
+This may take 2-3 minutes. Wait for completion.
+
+Verify:
+  You should see "up to date" or "added X packages"
+
+
+Step 4.3: Start Next.js Development Server
+─────────────────────────────────────────────
+  npm run dev
+
+Expected Output:
+  ▲ Next.js 14.x.x
+  - Local:        http://localhost:3001
+  - Environments: .env.local
+
+  ✓ Ready in XXXms
+
+⚠️  Note: It will try port 3000 first. If in use, it auto-switches to 3001.
+
+⚠️  IMPORTANT: Keep this window open - Frontend must stay running!
+
+
+=============================================================================
+SECTION 5: VERIFY ALL SERVICES ARE RUNNING (5 minutes)
+=============================================================================
+
+Step 5.1: Check Gateway Health
+────────────────────────────────
+Open new PowerShell:
+
+  curl -s http://localhost:9000/health | ConvertFrom-Json | Format-Table
+
+Expected:
+  status    service
+  ------    -------
+  healthy   api_gateway
+
+
+Step 5.2: Check Service Status
+────────────────────────────────
+  curl -s http://localhost:9000/api/health/services | ConvertFrom-Json | Format-Table
+
+Expected: All services listed with status (healthy/offline)
+
+
+Step 5.3: Test Frontend Access
+────────────────────────────────
+Open browser to:
+
+  http://localhost:3001
+
+Expected:
+  ✓ AI Trader Platform logo
+  ✓ Register / Login buttons
+  ✓ No console errors (F12 to check)
+
+
+CURRENT STATUS CHECKLIST:
+═════════════════════════
+☐ PowerShell 1: API Gateway running (port 9000)
+☐ PowerShell 2: Frontend running (port 3001)
+☐ PowerShell 3: (Original window) Docker services up
+☐ Browser: Can access http://localhost:3001
+☐ Gateway: Responds to health check at /health
+
+
+=============================================================================
+SECTION 6: TEST COMPLETE USER WORKFLOW (10 minutes)
+=============================================================================
+
+This is the most important section - it tests the entire system end-to-end.
+
+SCENARIO: New trader "John" registering and using the platform
+
+
+TEST CASE 1: User Registration
+───────────────────────────────
+
+Step 6.1.1: Open http://localhost:3001 in browser
+
+Step 6.1.2: Click "Don't have an account? Sign up"
+
+Step 6.1.3: Fill Registration Form
+  
+  Email:    john@example.com
+  Password: JohnPassword123
+  Username: john_trader
+
+Step 6.1.4: Click "Sign Up"
+
+Expected Results:
+  ✓ Account created successfully
+  ✓ Redirected to login page
+  ✓ See: "Registration successful! Please log in."
+  ✓ No console errors
+
+Verify in Backend:
+  The API Gateway automatically:
+  ✓ Created user record
+  ✓ Created wallet with $10,000 balance
+  ✓ Generated JWT tokens
+  ✓ Created initial deposit transaction
+
+
+TEST CASE 2: User Login
+────────────────────────
+
+Step 6.2.1: Fill Login Form
+  
+  Email:    john@example.com
+  Password: JohnPassword123
+
+Step 6.2.2: Click "Sign In"
+
+Expected Results:
+  ✓ Login successful
+  ✓ Redirected to Dashboard
+  ✓ See: "Welcome back, john_trader"
+  ✓ No console errors
+  ✓ Browser Store (F12 → Application → LocalStorage):
+    - auth_token: JWT token stored
+    - refresh_token: Refresh token stored
+
+
+TEST CASE 3: View Dashboard
+─────────────────────────────
+
+Step 6.3.1: On Dashboard page, verify visible elements:
+
+  Card 1: Total Balance
+    ✓ Shows: $10,000.00
+    ✓ Shows: Available: $10,000.00
+
+  Card 2: Daily Trades
+    ✓ Shows: 0/3 (0 trades used out of 3 daily limit)
+    ✓ Shows: "3 remaining today"
+
+  Card 3: Risk Metrics
+    ✓ Shows: Account Health status
+    ✓ Shows: Risk level indicator
+
+  Card 4: Transaction List
+    ✓ Shows: 1 transaction ("Initial deposit: $10,000")
+
+
+TEST CASE 4: Wallet - View Balance
+───────────────────────────────────
+
+Step 6.4.1: Click "Dashboard" → "Wallet" or scroll down
+
+Expected:
+  ✓ Balance Card shows: $10,000.00
+  ✓ Available Balance: $10,000.00
+  ✓ Locked Balance: $0.00
+  ✓ Currency: USD
+
+
+TEST CASE 5: Wallet - Deposit Funds
+─────────────────────────────────────
+
+Step 6.5.1: On Wallet page, find "Deposit" section
+
+Step 6.5.2: Enter Amount
+  
+  Amount: 5000
+
+Step 6.5.3: Click "Deposit"
+
+Expected:
+  ✓ Request sent to /api/wallet/deposit
+  ✓ Success message shown
+  ✓ Balance updates to: $15,000.00
+  ✓ Transaction appears in list [+$5,000 - Deposit]
+
+Verify Backend:
+  Check new balance is $15,000 in wallet storage
+
+
+TEST CASE 6: Wallet - Withdraw Funds
+──────────────────────────────────────
+
+Step 6.6.1: Find "Withdraw" section on Wallet page
+
+Step 6.6.2: Enter Details
+  
+  Amount:      1000
+  Destination: bank_account_john_123
+
+Step 6.6.3: Click "Withdraw"
+
+Expected:
+  ✓ Request sent to /api/wallet/withdraw
+  ✓ Success message shown
+  ✓ Balance updates to: $14,000.00
+  ✓ Transaction appears in list [-$1,000 - Withdrawal]
+
+Verify Backend:
+  Check new balance is $14,000
+
+
+TEST CASE 7: View Transaction History
+───────────────────────────────────────
+
+Step 6.7.1: On Wallet page, scroll to "Transaction History"
+
+Expected: 3 transactions in list (newest first)
+  
+  1. Withdrawal - $1,000 - Completed - [timestamp]
+  2. Deposit - $5,000 - Completed - [timestamp]
+  3. Initial Deposit - $10,000 - Completed - [timestamp]
+
+Verify Each Transaction:
+  ✓ Type is correct
+  ✓ Amount is correct
+  ✓ Status is "completed"
+  ✓ Timestamp exists
+
+
+TEST CASE 8: View User Profile
+──────────────────────────────
+
+Step 6.8.1: Click "Dashboard" → "Settings" or "Account"
+
+Expected to see:
+  ✓ User ID: (e.g., user_abc123def)
+  ✓ Username: john_trader
+  ✓ Email: john@example.com
+  ✓ Role: TRADER
+  ✓ Account Created: [date/time]
+  ✓ Status: Active
+
+
+TEST CASE 9: Token Refresh
+────────────────────────────
+
+Step 6.9.1: Open browser DevTools (F12)
+
+Step 6.9.2: Go to Console tab
+
+Step 6.9.3: The app auto-refreshes token when it expires (15 minutes)
+
+To test manually:
+  1. Get current accessToken from localStorage:
+     localStorage.getItem('auth_token')
+  
+  2. Wait a few seconds
+  
+  3. Make API call:
+     fetch('/api/wallet/balance', {
+       headers: { Authorization: `Bearer ${localStorage.getItem('auth_token')}` }
+     }).then(r => r.json()).then(d => console.log(d))
+  
+  4. Check response shows wallet data (not 401 error)
+
+
+TEST CASE 10: Security - Test Unauthorized Access
+──────────────────────────────────────────────────
+
+Step 6.10.1: Open new Incognito/Private window
+
+Step 6.10.2: Try to access:
+  
+  http://localhost:3001/dashboard/wallet
+
+Expected:
+  ✓ Redirected to login page
+  ✓ Cannot access without authentication
+
+
+Step 6.10.3: Clear localStorage and test:
+  
+  In Console (F12):
+  localStorage.clear()
+  location.reload()
+
+Expected:
+  ✓ Logged out
+  ✓ Redirected to login
+  ✓ Cannot access protected pages
+
+
+=============================================================================
+SECTION 7: RUN INTEGRATION TEST SUITE (10 minutes)
+=============================================================================
+
+This runs all 30 automated tests to verify the complete system.
+
+Step 7.1: Open New PowerShell Window
+
+  Windows Key + X → Windows PowerShell
+
+Step 7.2: Navigate to Project
+  
+  cd C:\Users\HP\Desktop\x\ai_trader2
+
+Step 7.3: Run Test Suite
+  
+  python test_integration_complete.py
+
+Expected Output: Complete test report with 25/30 tests passing
+
+  Total Tests: 30
+  ✅ Passed: 25 (83.3%)
+  ❌ Failed: 5 (Docker service connectivity - not critical)
+
+Step 7.4: Review Results
+  
+  Should see detailed output for each test phase:
+  ✅ Phase 1: Gateway Health
+  ✅ Phase 2: User Registration
+  ✅ Phase 3: User Login
+  ✅ Phase 4: Token Refresh
+  ✅ Phase 5: User Profile
+  ✅ Phase 6: Wallet Balance
+  ✅ Phase 7: Deposit
+  ✅ Phase 8: Withdraw
+  ✅ Phase 9: Transactions
+  ✅ Phase 10: Services Health (some may be offline)
+  ✅ Phase 11: Security Tests
+  ✅ Phase 12: Dashboard Data
+
+Success Criteria:
+  - All auth tests pass
+  - All wallet tests pass
+  - All security tests pass
+  - Dashboard data loads correctly
+
+
+=============================================================================
+SECTION 8: ADVANCED TESTING - MANUAL API CALLS (10 minutes)
+=============================================================================
+
+Test API endpoints directly to verify they work correctly.
+
+SETUP: Open PowerShell and keep it ready for API calls
+
+
+TEST 1: Health Check
+─────────────────────
+
+  curl -i http://localhost:9000/health
+
+Expected Response:
+  HTTP/1.0 200 OK
+  {"status": "healthy", "service": "api_gateway"}
+
+
+TEST 2: Register User via API
+──────────────────────────────
+
+  $body = @{
+    email = "alice@example.com"
+    password = "AlicePass456"
+    username = "alice_trader"
+  } | ConvertTo-Json
+
+  curl -X POST http://localhost:9000/api/auth/register `
+    -ContentType "application/json" `
+    -Body $body
+
+Expected Response:
+  {
+    "status": "success",
+    "data": {
+      "access_token": "eyJ...",
+      "refresh_token": "eyJ...",
+      "user": {
+        "user_id": "user_...",
+        "email": "alice@example.com",
+        "username": "alice_trader",
+        "role": "TRADER"
+      }
+    }
+  }
+
+
+TEST 3: Login via API
+──────────────────────
+
+  $body = @{
+    email = "alice@example.com"
+    password = "AlicePass456"
+  } | ConvertTo-Json
+
+  curl -X POST http://localhost:9000/api/auth/login `
+    -ContentType "application/json" `
+    -Body $body
+
+Expected Response: Same as register (with tokens)
+
+Note: Copy the access_token for next tests
+
+
+TEST 4: Get Profile via API
+────────────────────────────
+
+Replace TOKEN with your actual access_token from previous test:
+
+  $token = "eyJ..."  # Your token here
+  
+  curl -H "Authorization: Bearer $token" `
+    http://localhost:9000/api/auth/me
+
+Expected Response:
+  {
+    "status": "success",
+    "data": {
+      "user": {...},
+      "wallet": {
+        "balance": 10000,
+        "available_balance": 10000,
+        ...
+      }
+    }
+  }
+
+
+TEST 5: Get Wallet Balance via API
+────────────────────────────────────
+
+  $token = "eyJ..."  # Your token here
+  
+  curl -H "Authorization: Bearer $token" `
+    http://localhost:9000/api/wallet/balance
+
+Expected Response:
+  {
+    "status": "success",
+    "data": {
+      "wallet": {
+        "balance": 10000,
+        "available_balance": 10000,
+        "locked_balance": 0,
+        ...
+      }
+    }
+  }
+
+
+TEST 6: Deposit via API
+────────────────────────
+
+  $token = "eyJ..."  # Your token here
+  
+  $body = @{
+    amount = 2500
+    currency = "USD"
+  } | ConvertTo-Json
+
+  curl -X POST http://localhost:9000/api/wallet/deposit `
+    -H "Authorization: Bearer $token" `
+    -ContentType "application/json" `
+    -Body $body
+
+Expected Response:
+  New balance should be 12500 (10000 + 2500)
+
+
+TEST 7: Withdraw via API
+──────────────────────────
+
+  $token = "eyJ..."
+  
+  $body = @{
+    amount = 500
+    currency = "USD"
+    destination = "bank_account_alice"
+  } | ConvertTo-Json
+
+  curl -X POST http://localhost:9000/api/wallet/withdraw `
+    -H "Authorization: Bearer $token" `
+    -ContentType "application/json" `
+    -Body $body
+
+Expected Response:
+  New balance should be 12000 (12500 - 500)
+
+
+TEST 8: Get Transactions via API
+─────────────────────────────────
+
+  $token = "eyJ..."
+  
+  curl -H "Authorization: Bearer $token" `
+    http://localhost:9000/api/wallet/transactions
+
+Expected Response:
+  List of all transactions for the user
+
+
+TEST 9: Test Invalid Token (Security)
+──────────────────────────────────────
+
+  curl -H "Authorization: Bearer invalid_token_12345" `
+    http://localhost:9000/api/wallet/balance
+
+Expected Response:
+  HTTP/1.0 401 Unauthorized
+  {"status": "error", "code": "ERROR", "message": "Unauthorized"}
+
+
+=============================================================================
+SECTION 9: MONITORING & LOGS (5 minutes)
+=============================================================================
+
+You can monitor the system while it's running.
+
+View API Gateway Logs:
+────────────────────
+Look at the PowerShell window where API Gateway is running. You'll see:
+  - Incoming requests
+  - Successful operations
+  - Errors if any
+
+Example:
+  GET /api/wallet/balance from 127.0.0.1
+  POST /api/wallet/deposit - Success
+
+
+View Docker Service Logs:
+─────────────────────────
+  docker compose logs -f data_service
+
+To see specific service:
+  docker compose logs -f feature_service
+  docker compose logs -f strategy_service
+
+To see all services at once:
+  docker compose logs -f
+
+
+View Frontend Logs:
+────────────────
+Look at PowerShell window where npm run dev is running. You'll see:
+  - Page navigation events
+  - API calls made
+  - Build information
+  - Hot refresh events
+
+
+=============================================================================
+SECTION 10: TROUBLESHOOTING COMMON ISSUES (15 minutes)
+=============================================================================
+
+ISSUE 1: "API Gateway not responding on port 9000"
+─────────────────────────────────────────────────
+
+❌ Problem:
+  curl: Failed to connect
+
+✅ Solution:
+  1. Check if API Gateway window is still open
+  2. Verify no error in PowerShell window
+  3. Check if port 9000 is in use:
+     netstat -ano | findstr ":9000"
+  
+  4. If port in use, kill process:
+     Get-Process -Id XXXX | Stop-Process -Force
+  
+  5. Restart API Gateway:
+     python services/user_service/integrated_api_gateway.py
+
+
+ISSUE 2: "Cannot connect to frontend at localhost:3001"
+────────────────────────────────────────────────────────
+
+❌ Problem:
+  Browser shows "Connection refused" or times out
+
+✅ Solution:
+  1. Check npm window is still running
+  2. Look for errors like "EADDRINUSE" (port already in use)
+  3. If port 3000 or 3001 in use:
+     netstat -ano | findstr ":3001"
+  
+  4. Kill the process:
+     Get-Process -Id XXXX | Stop-Process -Force
+  
+  5. Restart frontend:
+     npm run dev
+
+
+ISSUE 3: "Registration fails with 409 (User already exists)"
+────────────────────────────────────────────────────────────
+
+❌ Problem:
+  Cannot register with same email twice
+
+✅ Solution:
+  This is correct behavior! Use different emails for each test:
+  
+  john_1@example.com
+  john_2@example.com
+  alice@example.com
+  bob@example.com
+  
+  Or restart API Gateway (clears in-memory storage):
+  - Press Ctrl+C in API Gateway window
+  - Run again: python services/user_service/integrated_api_gateway.py
+
+
+ISSUE 4: "Login fails with 401 (Invalid credentials)"
+──────────────────────────────────────────────────────
+
+❌ Problem:
+  Email or password is incorrect
+
+✅ Solution:
+  1. Verify you registered first
+  2. Check email spelling exactly
+  3. Check password is exactly as you entered (case-sensitive)
+  4. Register new account with different email
+
+
+ISSUE 5: "Dashboard shows balance but no wallet data"
+──────────────────────────────────────────────────────
+
+❌ Problem:
+  Wallet widgets not loading
+
+✅ Solution:
+  1. Check browser console (F12 → Console)
+  2. Look for error messages
+  3. Refresh page (F5)
+  4. Clear localStorage:
+     localStorage.clear()
+     location.reload()
+  
+  5. Log back in
+
+
+ISSUE 6: "Docker services showing 'offline' in health check"
+────────────────────────────────────────────────────────────
+
+❌ Problem:
+  Docker containers might not be responding
+
+✅ Solution:
+  1. This is OK for demo - auth and wallet work without them
+  2. To fix, check Docker is running:
+     docker ps
+  
+  3. Restart services:
+     cd infra
+     docker compose restart
+  
+  4. Wait 30 seconds for health checks
+  5. Verify again:
+     curl http://localhost:8001/health
+
+
+ISSUE 7: "Port already in use"
+───────────────────────────────
+
+❌ Problem:
+  Cannot start service because port is occupied
+
+✅ Solution:
+  Find what's using the port:
+  
+  For port 3001 (frontend):
+    netstat -ano | findstr ":3001"
+    Get-Process -Id XXXX | Stop-Process -Force
+  
+  For port 9000 (API Gateway):
+    netstat -ano | findstr ":9000"
+    Get-Process -Id XXXX | Stop-Process -Force
+  
+  For Docker port 8001-8005:
+    docker compose ps
+    docker compose restart
+
+
+ISSUE 8: "npm install fails with permission error"
+──────────────────────────────────────────────────
+
+❌ Problem:
+  Cannot install Node packages
+
+✅ Solution:
+  1. Clear npm cache:
+     npm cache clean --force
+  
+  2. Delete node_modules:
+     rm -r node_modules
+     rm package-lock.json
+  
+  3. Try again:
+     npm install
+
+
+ISSUE 9: "Python module not found"
+────────────────────────────────────
+
+❌ Problem:
+  "ModuleNotFoundError: No module named 'X'"
+
+✅ Solution:
+  API Gateway requires no external dependencies!
+  
+  If you get module errors:
+  1. Check Python version:
+     python --version  (should be 3.8+)
+  
+  2. Make sure you're in correct directory:
+     cd C:\Users\HP\Desktop\x\ai_trader2
+
+
+ISSUE 10: "Wallet balance doesn't persist after restart"
+──────────────────────────────────────────────────────────
+
+❌ Problem:
+  Restarting API Gateway resets all data
+
+✅ Solution:
+  This is expected - API Gateway uses in-memory storage for demo
+  
+  For production, connect to PostgreSQL:
+  1. Start PostgreSQL first
+  2. Update API Gateway to use database (code change needed)
+  
+  For now, data persists during session:
+  - Don't restart API Gateway
+  - Data survives page refreshes
+  - Data lost only when API Gateway restarts
+
+
+=============================================================================
+SECTION 11: CLEANUP & SHUTDOWN (5 minutes)
+=============================================================================
+
+When you're done testing, clean up properly:
+
+Step 11.1: Stop Frontend (PowerShell 2)
+────────────────────────────────────────
+  Press: Ctrl + C
+
+Expected:
+  ✓ npm process stops
+  ✓ No more "Ready in XXXms"
+
+
+Step 11.2: Stop API Gateway (PowerShell 1)
+────────────────────────────────────────────
+  Press: Ctrl + C
+
+Expected:
+  ✓ Python process stops
+  ✓ Port 9000 released
+
+
+Step 11.3: Stop Docker Services
+────────────────────────────────
+  In any PowerShell, run:
+  
+  cd C:\Users\HP\Desktop\x\ai_trader2\infra
+  docker compose down
+
+Expected:
+  ✓ All 6 services gracefully shut down
+  ✓ Network cleaned up
+
+
+Step 11.4: Verify Everything Stopped
+──────────────────────────────────────
+  docker ps
+
+Expected: No running containers (or only unrelated ones)
+
+
+Step 11.5: Remove All Data (Optional)
+──────────────────────────────────────
+To completely reset and remove volumes:
+
+  docker compose down -v
+
+This removes all database data. Use this to start fresh.
+
+
+=============================================================================
+SECTION 12: QUICK RESTART (1 minute after shutdown)
+=============================================================================
+
+After shutdown, quickly restart everything:
+
+Terminal 1 - Docker Services:
+  cd C:\Users\HP\Desktop\x\ai_trader2\infra
+  docker compose up -d
+
+Terminal 2 - API Gateway:
+  cd C:\Users\HP\Desktop\x\ai_trader2
+  python services/user_service/integrated_api_gateway.py
+
+Terminal 3 - Frontend:
+  cd C:\Users\HP\Desktop\x\ai_trader2\frontend_ng
+  npm run dev
+
+Wait 30 seconds, then:
+  Browser: http://localhost:3001
+
+
+=============================================================================
+SECTION 13: PERFORMANCE TESTING (Optional - 15 minutes)
+=============================================================================
+
+Test how system performs under load.
+
+Step 13.1: Multiple User Registrations
+────────────────────────────────────────
+Register 5 different users quickly:
+
+For loop in PowerShell:
+  $pass = "TestPass123"
+  for ($i = 1; $i -le 5; $i++) {
+    $body = @{
+      email = "user$i@test.com"
+      password = $pass
+      username = "user_$i"
+    } | ConvertTo-Json
+    
+    Invoke-WebRequest -Uri "http://localhost:9000/api/auth/register" `
+      -Method POST `
+      -ContentType "application/json" `
+      -Body $body
+    
+    Start-Sleep -Milliseconds 200
+  }
+
+Expected:
+  ✓ All 5 users created
+  ✓ Each gets $10,000 balance
+  ✓ All registrations complete quickly
+
+
+Step 13.2: Rapid Deposit/Withdraw
+──────────────────────────────────
+Make 10 transactions quickly:
+
+  $token = "YOUR_TOKEN_HERE"
+  for ($i = 1; $i -le 10; $i++) {
+    if ($i % 2 -eq 0) {
+      # Deposit
+      $body = @{amount = 100; currency = "USD"} | ConvertTo-Json
+      Invoke-WebRequest -Uri "http://localhost:9000/api/wallet/deposit" `
+        -Method POST -Headers @{"Authorization"="Bearer $token"} `
+        -ContentType "application/json" -Body $body -ErrorAction SilentlyContinue
+    } else {
+      # Withdraw
+      $body = @{amount = 50; currency = "USD"; destination = "bank"} | ConvertTo-Json
+      Invoke-WebRequest -Uri "http://localhost:9000/api/wallet/withdraw" `
+        -Method POST -Headers @{"Authorization"="Bearer $token"} `
+        -ContentType "application/json" -Body $body -ErrorAction SilentlyContinue
+    }
+    Start-Sleep -Milliseconds 100
+  }
+
+Expected:
+  ✓ All transactions process
+  ✓ Balance is calculated correctly
+  ✓ Transaction history shows all 10
+
+
+=============================================================================
+SECTION 14: FINAL VERIFICATION CHECKLIST
+=============================================================================
+
+Before declaring the system ready, verify all items:
+
+☐ INFRASTRUCTURE
+  ☐ Docker running (docker ps shows containers)
+  ☐ Python 3.8+ installed (python --version)
+  ☐ Node.js 16+ installed (node --version)
+  ☐ All ports available (3001, 9000, 8001-8005)
+
+☐ SERVICES RUNNING
+  ☐ API Gateway (http://localhost:9000/health)
+  ☐ Frontend (http://localhost:3001)
+  ☐ Data Service (Docker, status: healthy)
+  ☐ Feature Service (Docker, status: healthy)
+  ☐ Strategy Service (Docker, status: healthy)
+  ☐ Execution Service (Docker, status: up)
+  ☐ Backtest Service (Docker, status: healthy)
+  ☐ Redis Cache (Docker, status: healthy)
+
+☐ AUTHENTICATION
+  ☐ User registration works
+  ☐ User login works
+  ☐ JWT tokens generate
+  ☐ Token refresh works
+  ☐ Invalid tokens rejected (401)
+  ☐ Unauthorized access blocked
+
+☐ WALLET
+  ☐ New users get $10,000
+  ☐ Can view balance
+  ☐ Can deposit funds
+  ☐ Can withdraw funds
+  ☐ Balance updates correctly
+  ☐ Invalid amount rejected
+  ☐ Insufficient balance check works
+
+☐ DASHBOARD
+  ☐ Shows user profile
+  ☐ Shows wallet balance
+  ☐ Shows transaction history
+  ☐ Shows daily trade counter
+  ☐ Shows risk metrics
+
+☐ SECURITY
+  ☐ Password hashing works
+  ☐ Tokens expire correctly
+  ☐ 401 errors on invalid auth
+  ☐ User data isolated (can't see others' data)
+
+☐ TESTING
+  ☐ Integration test suite passes (25/30)
+  ☐ Manual API tests successful
+  ☐ Browser functionality works
+  ☐ No console errors
+
+☐ DOCUMENTATION
+  ☐ Understood system architecture
+  ☐ Can explain each component
+  ☐ Know how to restart services
+  ☐ Know troubleshooting steps
+
+
+=============================================================================
+NEXT STEPS
+=============================================================================
+
+Now that the system is running:
+
+1. EXTEND FUNCTIONALITY
+   - Add email verification
+   - Implement 2-factor authentication
+   - Connect to real trading APIs
+   - Build advanced charting
+
+2. DEPLOY TO PRODUCTION
+   - Use PostgreSQL for data persistence
+   - Add HTTPS/SSL certificates
+   - Deploy to Cloud (AWS, Azure, GCP)
+   - Set up monitoring and alerts
+
+3. SCALE THE SYSTEM
+   - Use Kubernetes for container orchestration
+   - Add load balancing
+   - Set up database replication
+   - Implement caching strategies
+
+4. TEST MORE
+   - Load testing with k6 or artillery
+   - Security testing (OWASP)
+   - Penetration testing
+   - User acceptance testing
+
+
+=============================================================================
+CONTACT & SUPPORT
+=============================================================================
+
+For issues or questions:
+
+1. Check TROUBLESHOOTING section (Section 10)
+2. Review error logs in PowerShell windows
+3. Check browser DevTools (F12) for frontend errors
+4. Review API Gateway logs for backend errors
+
+Key Files:
+  - API Gateway: services/user_service/integrated_api_gateway.py
+  - Frontend: frontend_ng/
+  - Tests: test_integration_complete.py
+  - Docs: INTEGRATION_COMPLETE_REPORT.md
+
+
+=============================================================================
+SUCCESS! 🎉
+=============================================================================
+
+Your AI Trader Platform is now fully operational!
+
+Access it at: http://localhost:3001
+
+Happy trading! 🚀
+

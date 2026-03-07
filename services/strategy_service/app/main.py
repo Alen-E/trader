@@ -6,7 +6,7 @@ from prometheus_client import Counter, Histogram, generate_latest
 from fastapi.responses import Response
 import time
 
-from .api import signal, health
+from .api import signal, health, marketplace
 from .core.confidence import ConfidenceScorer
 from .core.filters import SafetyFilters
 from .core.regime import RegimeClassifier
@@ -142,6 +142,7 @@ def create_app() -> FastAPI:
     # Include routers
     app.include_router(signal.router)
     app.include_router(health.router)
+    app.include_router(marketplace.router)
     
     # Metrics endpoint
     @app.get(

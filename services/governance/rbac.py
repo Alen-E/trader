@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from functools import wraps
 
 from fastapi import HTTPException, Depends
-from fastapi.security import HTTPBearer, HTTPAuthCredentials
+from fastapi.security import HTTPBearer
 
 
 class Role(str, Enum):

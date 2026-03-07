@@ -1,0 +1,94 @@
+# Docker build context optimization
+# Files/directories to exclude from image builds
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Git LFS
+.gitlfs
+
+# CI/CD
+.github
+.gitlab-ci.yml
+.travis.yml
+
+# Documentation
+.md
+README.md
+*.md
+docs/
+doc/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*.swn
+.DS_Store
+.env.local
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+venv/
+env/
+.venv
+
+# Node
+node_modules/
+npm-debug.log
+yarn-error.log
+.npm
+.yarn
+
+# Node environment
+.env.local
+.next
+out/
+
+# Build artifacts
+dist/
+build/
+.cache/
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Test files
+.pytest_cache/
+tests/
+__tests__/
+test_*.py
+*_test.py
+
+# Legacy/obsolete directories
+docker/
+old/
+deprecated/
+backup/
+
+# Temporary files
+*.tmp
+*.temp
+.tmp/
+temp/
+
+# OS files
+Thumbs.db
+Desktop.ini
+
+# Common
+.DS_Store
+.AppleDouble
+.LSOverride

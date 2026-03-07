@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  @apply border-slate-200;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-slate-900 text-slate-50;
+}
+
+/* Custom component styles */
+.input-base {
+  @apply w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm placeholder-slate-400 transition-colors focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500;
+}
+
+.button-primary {
+  @apply inline-flex items-center justify-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500;
+}
+
+.button-secondary {
+  @apply inline-flex items-center justify-center rounded-md border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-50 transition-colors hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-500;
+}
+
+.card {
+  @apply rounded-lg border border-slate-700 bg-slate-800 p-6 shadow-lg;
+}
+
+.table-cell {
+  @apply px-4 py-3 text-sm;
+}
